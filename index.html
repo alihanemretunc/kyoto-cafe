@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kyoto Café Diary</title>
+<meta name="claude:search" content="A cozy first-person café life game set in Kyoto. Create your character, then brew drinks by tapping cups, tins and the bell on your counter, chat with regulars in visual-novel dialogue, walk the city with a phone map, and collect Japanese words. Illustrated full-screen scenes in indigo, wood and vermilion; playable in Turkish, English or Japanese.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b2547">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kyoto Café">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:"Zen Maru Gothic";font-weight:500;font-display:swap;src:url(zmg-500.woff2) format("woff2")}
+@font-face{font-family:"Zen Maru Gothic";font-weight:700;font-display:swap;src:url(zmg-700.woff2) format("woff2")}
+@font-face{font-family:"Zen Maru Gothic";font-weight:900;font-display:swap;src:url(zmg-900.woff2) format("woff2")}
+:root{--ai:#1b2547;--shu:#e2442f;--paper:#fffaf2;--ink:#1d2236;--gold:#f2c14e;--line:#e2d2b6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#0d1230;overflow:hidden}
+body{color:var(--ink);font:16px/1.5 "Zen Maru Gothic",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:6px 14px;border-radius:14px;border:2px solid var(--line);background:#f4ead8;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 #0002}
+button:active{transform:translateY(2px);box-shadow:none}
+button.pri{background:var(--shu);border-color:#b8361f;color:#fff}
+button.on{background:#2f4a8a;border-color:#22386b;color:#fff}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#game{position:fixed;inset:0}
+#scene{position:absolute;inset:0;overflow:hidden;background:#0d1230}
+#scene svg{width:100%;height:100%;display:block;overflow:visible}
+.hs{cursor:pointer}
+.tag rect{fill:#1b2547;opacity:.9}.tag text{fill:#fff;font-size:13px;font-weight:700}
+.tag{animation:bob 2.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-3px)}}
+.lb{font-size:12px;font-weight:900;fill:#3a2618}
+.enter{animation:enter .6s ease-out}@keyframes enter{from{transform:translateX(140px);opacity:0}}
+.leave{animation:leave .5s ease-in forwards}@keyframes leave{to{transform:translateX(-140px);opacity:0}}
+.pour{animation:pour .45s ease-out;transform-box:fill-box;transform-origin:50% 100%}@keyframes pour{from{transform:scaleY(.1)}}
+.steam{animation:st 2s ease-in-out infinite}@keyframes st{50%{opacity:.2;transform:translateY(-4px)}}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none;z-index:2}
+.pill{pointer-events:auto;background:#1b2547e8;color:#fff;border-radius:999px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;padding:5px 12px;box-shadow:0 2px 0 #0005;line-height:1.2}
+.pill.me{padding:3px 14px 3px 3px}
+.pill small{display:block;font-size:12px;opacity:.75}
+.av{width:46px;height:46px;position:relative;flex:none}
+.av .rg{position:absolute;inset:0}
+.av .pt{position:absolute;inset:5px;border-radius:50%;overflow:hidden;background:#f1e7d6}
+.pt svg{width:100%;height:100%;display:block}
+#hud .gap{flex:1}
+.st{color:var(--gold);letter-spacing:1px}
+#fab{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:10px;z-index:2}
+#fab button{width:58px;height:58px;border-radius:50%;padding:0;background:#1b2547e8;border:3px solid #fffaf2;display:grid;place-items:center;box-shadow:0 3px 0 #0006}
+#fab svg{width:28px;height:28px}
+#fab[hidden]{display:none}
+</style>
+<div id="game"><div id="scene"></div><div id="fx" aria-hidden="true"></div><div id="hud"></div><div id="bub" hidden></div><div id="think" role="status"></div><div id="fab"></div><div id="ctl" hidden><button id="bl" aria-label="◀"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="br" aria-label="▶"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="act" data-a="poi" hidden></button></div><div id="flash"></div><div id="dlg" hidden></div></div>
+
+<style>
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.petal{position:absolute;top:-20px;width:12px;height:9px;background:#f5a6bf;border-radius:70% 0;animation:fall linear infinite;opacity:.85}
+@keyframes fall{to{transform:translate(-80px,112vh) rotate(600deg)}}
+.fly{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffe98a;box-shadow:0 0 10px #ffe98a;animation:fly 3s ease-in-out infinite alternate}
+@keyframes fly{to{transform:translate(34px,-44px);opacity:.15}}
+.coin{position:absolute;z-index:3;font-weight:900;color:var(--gold);font-size:26px;text-shadow:0 2px 0 #7a4a00,0 0 8px #0006;animation:coin 1.4s ease-out forwards;transform:translate(-50%,-50%);white-space:nowrap}
+.coin.hr{color:#ff6f91;text-shadow:0 2px 0 #7a1a30}
+@keyframes coin{to{transform:translate(-50%,-190%);opacity:0}}
+#bub{position:absolute;z-index:2;transform:translate(-50%,-100%);background:#fff;border:3px solid var(--ai);border-radius:18px;padding:10px 14px;width:min(300px,82vw);box-shadow:0 4px 0 #0003;text-align:center;animation:pop .25s}
+#bub:after{content:"";position:absolute;left:50%;bottom:-17px;margin-left:-11px;border:11px solid transparent;border-top-color:var(--ai);border-bottom:0}
+#bub[hidden]{display:none}
+@keyframes pop{from{transform:translate(-50%,-90%) scale(.85);opacity:0}}
+#bub .o{font-weight:900;font-size:17px;line-height:1.3}
+#bub .h{font-size:13px;color:#6a6458;margin-top:4px;line-height:1.35}
+#bub .h i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 3px 0 6px;border:1px solid #0003}
+#bub .pat{height:8px;border-radius:8px;background:#eee;overflow:hidden;margin-top:8px}#bub .pat i{display:block;height:100%;width:100%;background:var(--shu);transition:width .25s linear}
+#bub button{min-height:36px;font-size:13px;padding:2px 12px;margin-top:8px}
+#bub .jp{font-size:26px;font-weight:900;color:var(--shu);line-height:1.2}
+#think{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 124px);transform:translateX(-50%);background:#fffaf2f5;border:2px dashed #8a7fb0;color:#4a4270;border-radius:20px;padding:8px 16px;width:max-content;max-width:min(520px,88vw);text-align:center;font-weight:700;z-index:2;transition:opacity .4s;opacity:0;pointer-events:none}
+#think.show{opacity:1}
+#dlg{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:680px;margin:auto;background:var(--paper);border:3px solid var(--ai);border-radius:20px;padding:20px 16px 14px 104px;min-height:124px;z-index:3;box-shadow:0 6px 0 #0005;animation:up .25s;cursor:pointer}
+#dlg[hidden]{display:none}
+#dlg .pt{border-radius:50%;overflow:hidden;background:#f1e7d6;position:absolute;left:10px;top:-30px;width:86px;height:86px;border:3px solid var(--ai)}
+#dlg.me .pt{background:#e6e0f5}
+#dlg .nm{position:absolute;left:102px;top:-16px;background:var(--shu);color:#fff;font-weight:900;padding:2px 12px;border-radius:10px;font-size:14px}
+#dlg.me .nm{background:#6a5fa0}
+#dlg .tx{font-size:17px;min-height:52px}
+#dlg.me .tx{color:#4a4270}
+#dlg .nx{position:absolute;right:16px;bottom:6px;color:var(--shu);animation:bob 1s infinite}
+#dlg .ch{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#dlg .ch button{text-align:start}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+#ctl{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px;align-items:center;z-index:2;pointer-events:none}
+#ctl[hidden]{display:none}#ctl button{pointer-events:auto}
+#bl,#br{width:64px;height:64px;flex:none;border-radius:50%;padding:0;background:#1b2547e8;border:3px solid #fffaf2;display:grid;place-items:center;box-shadow:0 3px 0 #0006;touch-action:none}
+#bl svg,#br svg{width:30px;height:30px}
+#act{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);min-height:52px;border-radius:28px;background:var(--shu);border:3px solid #fffaf2;color:#fff;font-size:15px;padding:4px 18px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:pop2 .25s;box-shadow:0 3px 0 #0006}
+#act[hidden]{display:none}@keyframes pop2{from{opacity:0}}
+.lg,.am{transform-box:fill-box;transform-origin:50% 0}
+.walk .lg.a{animation:sw .44s ease-in-out infinite alternate}.walk .lg.b{animation:sw .44s ease-in-out infinite alternate-reverse}
+.walk .am.a{animation:sw2 .44s ease-in-out infinite alternate-reverse}.walk .am.b{animation:sw2 .44s ease-in-out infinite alternate}
+@keyframes sw{from{transform:rotate(24deg)}to{transform:rotate(-24deg)}}@keyframes sw2{from{transform:rotate(18deg)}to{transform:rotate(-18deg)}}
+.jump{animation:jp .6s ease-out}@keyframes jp{40%{transform:translateY(-46px)}}
+.mk{animation:bob 1.4s ease-in-out infinite}
+.amb{animation:amb var(--t) linear infinite}@keyframes amb{0%{transform:translateX(0);opacity:0}6%{opacity:1}94%{opacity:1}100%{transform:translateX(var(--d));opacity:0}}
+.tail{transform-box:fill-box;transform-origin:0 100%;animation:tl 1.6s ease-in-out infinite alternate}@keyframes tl{to{transform:rotate(-20deg)}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}#flash.go{animation:fl .5s}@keyframes fl{from{opacity:.95}to{opacity:0}}
+.pol{background:#fff;padding:10px 10px 28px;box-shadow:0 4px 14px #0003;transform:rotate(-2deg);margin:8px auto;max-width:360px}.pol svg{width:100%;display:block;aspect-ratio:400/350}
+.alb{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:8px}.alb>div{background:#fff;padding:6px 6px 4px;border-radius:4px;box-shadow:0 2px 6px #0002;font-size:13px;text-align:center;font-weight:700}.alb svg,.alb .no{width:100%;aspect-ratio:400/350;display:block;margin-bottom:4px}.alb .no{display:grid;place-items:center;background:#e9e1d3;color:#9a8f7a;font-size:30px}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden}.conf i{position:absolute;top:-14px;width:10px;height:14px;animation:fall linear infinite}
+.fp{width:64px;height:64px;border-radius:50%;overflow:hidden;background:#f1e7d6;border:3px solid #fff;display:inline-block}.fp svg{width:100%;height:100%}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);background:var(--gold);color:var(--ink);font-weight:900;padding:8px 16px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:90vw;text-align:center;box-shadow:0 3px 0 #0004}
+#toast.show{opacity:1}
+#fade{position:fixed;inset:0;background:#0d1230;z-index:7;display:grid;place-items:center;color:#fff;opacity:0;pointer-events:none;transition:opacity .4s;text-align:center;padding:24px}
+#fade.on{opacity:1;pointer-events:auto}
+#fade p{margin:8px 0}
+.walk{width:min(360px,80vw);height:96px;overflow:hidden;border-radius:16px;background:#26305a;margin:auto}
+.walk svg{width:200%;height:100%;display:block;animation:scroll 1.1s linear infinite}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.dc{font-size:clamp(44px,13vw,76px);font-weight:900;line-height:1.05;color:var(--gold)}
+.sum{max-width:420px}
+</style>
+<div id="toast" role="status" aria-live="polite"></div><div id="fade"></div>
+
+<style>
+#mod{position:fixed;inset:0;background:#0b1030a8;display:grid;place-items:center;padding:12px;z-index:5}
+#mod[hidden]{display:none}
+.card{background:var(--paper);border:3px solid var(--ai);border-radius:22px;width:min(560px,100%);max-height:86dvh;overflow:auto;padding:16px 18px 20px;box-shadow:0 6px 0 #0005}
+.mh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.mh h2{flex:1;margin:0;font-size:22px;line-height:1.2}
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.li>div{flex:1}.li small{display:block;color:#6a6458}
+.dot{display:inline-block;width:18px;height:18px;border-radius:50%;flex:none;border:1px solid #0003}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.lab{font-size:13px;color:#6a6458}
+.big{font-size:72px;font-weight:900;color:var(--shu);text-align:center;line-height:1.1}
+#title,#cc{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:20px;overflow:auto}
+#title{background:linear-gradient(#151a3a,#3a3f7a 58%,#c96b8f);color:#fff}
+#title[hidden],#cc[hidden]{display:none}
+#title .in{width:min(440px,100%);text-align:center;position:relative;z-index:1}
+#title h1{font-size:clamp(36px,10vw,54px);line-height:1.05;margin:4px 0 6px;font-weight:900}
+#title p{margin:0 0 12px;opacity:.9}
+#title svg{width:100%;max-height:34dvh;display:block}
+#title .row{justify-content:center}
+#title button{background:#ffffff1a;border-color:#ffffff40;color:#fff}
+#title button.on{background:#fff;color:var(--ai)}
+#title button.pri{background:var(--shu);border-color:#b8361f}
+#title .petal{position:fixed}
+#cc{background:linear-gradient(#efe0c6,#c69c6d);z-index:8}
+#cc .in{width:min(460px,100%);background:var(--paper);border:3px solid var(--ai);border-radius:24px;padding:16px 18px;box-shadow:0 6px 0 #0003}
+#cc h2{margin:0 0 8px;text-align:center}
+#pv{width:170px;height:170px;margin:0 auto 4px;border-radius:50%;background:#cfe3ee;border:7px solid #a86e48;overflow:hidden}
+#pv svg{width:100%;height:100%}
+#cc .lab{margin-top:10px;font-weight:700}
+#cc .row{margin-top:4px}
+.sw{width:42px;height:42px;min-height:42px;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+.sw.on{box-shadow:0 0 0 3px var(--shu)}
+.sty{width:56px;height:56px;padding:0;border-radius:16px;overflow:hidden;background:#f1e7d6}
+.sty.on{background:#cfe3ee;border-color:var(--shu)}
+#cc label{display:block;font-size:14px;font-weight:700;margin-top:10px}
+#cc input{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;min-height:44px;-webkit-user-select:text;user-select:text;color:var(--ink)}
+</style>
+<div id="mod" hidden></div>
+<div id="cc" hidden></div>
+<div id="title"><div class="in"><svg id="tsvg" viewBox="0 0 400 210" aria-hidden="true"></svg><h1 id="tt"></h1><p id="tg"></p><div class="row" id="tl"></div><div class="row" id="tf"></div></div></div>
+
+<script>
+{
+const I={
+title:["Kyoto Kafe Günlüğü","Kyoto Café Diary","京都カフェ日記"],
+tag:["Kyoto'da kendi kafeni aç, her günü yaşa.","Open your own café and live each day in Kyoto.","京都で自分のカフェをひらいて、毎日をくらそう。"],
+yourName:["Adın","Your name","なまえ"],cafeName:["Kafenin adı","Café name","カフェの名前"],cafeDef:["Kafe Mochi","Café Mochi","カフェもち"],
+start:["Yeni oyun","New game","はじめから"],cont:["Devam et","Continue","つづきから"],sure:["Emin misin? Tekrar dokun.","Sure? Tap again.","本当に？もう一度タップ。"],
+dayF:["Gün {n}","Day {n}","{n}日目"],notebook:["Defter","Notebook","手帳"],settings:["Ayarlar","Settings","設定"],energy:["Enerji","Energy","元気"],
+home:["Ev","Home","家"],map:["Harita","Map","地図"],cafe:["Kafe","Café","カフェ"],market:["Nishiki Pazarı","Nishiki Market","錦市場"],river:["Kamo Nehri","Kamo River","鴨川"],shrine:["Fushimi Inari","Fushimi Inari","伏見稲荷"],books:["Eski kitapçı","Old bookshop","古本屋"],
+n_home:["Küçük dairen. Pencereden Yasaka Pagodası görünüyor.","Your little flat. The Yasaka Pagoda peeks through the window.","小さな部屋。窓から八坂の塔が見える。"],
+n_map:["Nereye gidelim? Çoğu yer 20 dakika, Fushimi Inari 40 dakika.","Where to? Most places are 20 minutes away; Fushimi Inari is 40.","どこへ行こう？たいていは20分、伏見稲荷は40分。"],
+n_cafe:["Senin kafen. Tezgâhın arkası kahve kokuyor. 07:00 ile 18:00 arası açabilirsin.","Your café. It smells of coffee behind the counter. You can open between 07:00 and 18:00.","あなたのカフェ。カウンターの中はコーヒーの香り。7時から18時まで開店できる。"],
+n_market:["Nishiki Pazarı, Kyoto'nun mutfağı. Tezgâhtaki teyze sana el sallıyor.","Nishiki Market, Kyoto's kitchen. The lady at the stall waves at you.","錦市場は京都の台所。お店のおばちゃんが手をふっている。"],
+n_river:["Kamo Nehri kıyısı. Su sesi, kuşlar ve uzakta Daimonji tepesi.","The bank of the Kamo River. Water, birds and Mount Daimonji in the distance.","鴨川の河原。水の音、鳥の声、遠くに大文字山。"],
+n_shrine:["Binlerce kırmızı torii kapısı dağa doğru uzanıyor. Tilki heykelleri seni izliyor.","Thousands of vermilion torii gates climb the mountain. Fox statues watch you.","千本の鳥居が山へつづく。狐の像がこちらを見ている。"],
+n_books:["Tozlu, sessiz bir kitapçı. Tanaka-san gözlüğünün üstünden gülümsüyor.","A dusty, quiet bookshop. Tanaka-san smiles over his glasses.","静かな古本屋。田中さんがめがねの上からほほえむ。"],
+intro:["Kyoto'daki ilk sabahın. Bugün kendi kafeni açıyorsun! Masada seni bekleyen bir mektup var.","Your first morning in Kyoto. Today you open your very own café! A letter is waiting on the desk.","京都での最初の朝。今日、自分のカフェをオープンする！机の上に手紙がある。"],
+morning:["Yeni bir gün. Güneş Higashiyama tepelerinin üstünden doğuyor.","A new day. The sun rises over the Higashiyama hills.","新しい一日。東山の上に朝日がのぼる。"],
+a_letter:["Mektubu oku","Read the letter","手紙を読む"],a_sleep:["Uyu","Sleep","寝る"],a_map:["Dışarı çık","Go out","出かける"],
+a_open:["Kafeyi aç","Open the café","開店する"],a_decor:["Dekorasyon","Decorate","かざる"],a_menu:["Menü","Menu","メニュー"],a_shop:["Alışveriş yap","Shop","買い物する"],
+a_rest:["Kıyıda dinlen (60 dk)","Rest on the bank (60 min)","河原で休む（60分）"],a_hop:["Kaplumbağa taşları","Turtle stones","亀の飛び石"],
+a_omikuji:["Omikuji çek (¥100)","Draw omikuji (¥100)","おみくじ（100円）"],a_walk:["Torii yolu (30 dk)","Torii path (30 min)","鳥居の道（30分）"],
+a_read:["Kitap karıştır (30 dk)","Browse a book (30 min)","本を読む（30分）"],a_recipes:["Tarif kitapları","Recipe books","レシピ本"],
+a_serve:["Servis et","Serve","出す"],a_sorry:["Özür dile","Apologize","あやまる"],a_next:["Sıradaki müşteri","Next customer","次のお客さん"],a_end:["Bugünlük kapat","Close for today","今日は閉店"],a_close:["Tamam","OK","OK"],
+min:["dk","min","分"],here:["buradasın","you're here","現在地"],
+coffee:["Kahve","Coffee","コーヒー"],matcha:["Matcha","Matcha","抹茶"],hojicha:["Hojicha","Hojicha","ほうじ茶"],cocoa:["Kakao","Cocoa","ココア"],milk:["Süt","Milk","ミルク"],
+sakura:["Sakura şurubu","Sakura syrup","桜シロップ"],honey:["Bal","Honey","はちみつ"],yuzu:["Yuzu","Yuzu","ゆず"],none:["Yok","None","なし"],noMilk:["Sütsüz","No milk","ミルクなし"],
+hot:["Sıcak","Hot","ホット"],iced:["Buzlu","Iced","アイス"],hotW:["sıcak","hot","ホット"],icedW:["buzlu","iced","アイス"],
+rBase:["Baz","Base","ベース"],rMT:["Süt · Sıcaklık","Milk · Temp","ミルク・温度"],rExtra:["Ekstra","Extra","トッピング"],
+blend:["harman kahve","blend coffee","ブレンドコーヒー"],latte:["kafe latte","café latte","カフェラテ"],matchaL:["matcha latte","matcha latte","抹茶ラテ"],hojichaL:["hojicha latte","hojicha latte","ほうじ茶ラテ"],
+cocoaD:["sütlü kakao","hot cocoa","ココア"],honeyH:["ballı hojicha","honey hojicha","はちみつほうじ茶"],yuzuC:["yuzu kahve","yuzu coffee","ゆずコーヒー"],sakuraM:["sakura matcha","sakura matcha latte","桜抹茶ラテ"],
+order:["Bir {tp} {d} alabilir miyim?","Could I get a {tp} {d}, please?","{d}を{tp}でお願いします。"],
+closedLate:["Saat 18:00'i geçti, bugün açmak için geç.","It's past 18:00, too late to open today.","もう18時すぎ。今日の開店にはおそい。"],
+tired:["Çok yorgunsun. Nehir kıyısında dinlen ya da uyu.","You're exhausted. Rest by the river or get some sleep.","くたくた…鴨川で休むか、寝よう。"],
+notSleepy:["Daha çok erken, uykun yok.","It's still early. You're not sleepy.","まだ早い。ねむくない。"],
+tooLate:["Gece yarısı yaklaşırken eve dönüp uyudun.","It was nearly midnight, so you went home to sleep.","もうすぐ真夜中。家に帰って寝た。"],
+noMoney:["Yeterli paran yok.","Not enough money.","お金が足りない。"],
+outOf:["{i} bitti! Pazardan al ya da özür dile.","Out of {i}! Buy more at the market, or apologize.","{i}が足りない！市場で買うか、あやまろう。"],
+pickBase:["Önce bir baz seç.","Pick a base first.","まずベースをえらんで。"],
+learned:["Yeni kelime: ","New word: ","新しい言葉："],goalDone:["Hedef tamam (+¥500): ","Goal complete (+¥500): ","目標達成（+500円）："],
+stock:["Stok","Stock","在庫"],pack:["5'li paketler","packs of 5","5個入り"],owned:["Sende var","Owned","持っている"],
+shiftEnd:["Kafe kapandı. Bugün {n} müşteriye servis yaptın, ¥{y} kazandın.","Café closed. You served {n} customers and earned ¥{y}.","閉店。{n}人のお客さんに出して、{y}円の売上。"],
+lateClose:["Saat 20:00, kapanış vakti.","It's 20:00, closing time.","20時、閉店の時間。"],
+perfect:["Kusursuz!","Perfect!","完ぺき！"],tipT:["bahşiş dahil","tip included","チップこみ"],
+rGood:["Teşekkür etti. (Sıcaklık tam istediği gibi değildi.)","They said thanks. (Not quite the temperature they wanted.)","「ありがとう」。（温度がちょっとちがったみたい。）"],
+rWrong:["Hmm... sipariş ettiği bu değildi. Yarı fiyat ödedi.","Hmm... that's not what they ordered. They paid half.","あれ…注文とちがうみたい。半額だった。"],
+rLeft:["Çok bekledi ve sessizce çıkıp gitti.","They waited too long and quietly left.","待ちきれずに帰ってしまった。"],
+rSorry:["Eğilip özür diledin: すみません！ Anlayışla gülümsedi.","You bowed: すみません! They smiled kindly.","「すみません！」とおじぎ。お客さんはやさしく笑った。"],
+friendUp:["{n} ile artık yakın arkadaşsınız!","You and {n} are close friends now!","{n}と親友になった！"],
+hintT:["Tarif","Recipe","レシピ"],
+rv0:["Ayakkabılarını çıkarıp suya baktın. İçin hafifledi.","You took off your shoes and watched the water. You feel lighter.","くつをぬいで川をながめた。心が軽くなった。"],
+rv1:["Yaşlı bir çift yanına oturdu ve onigirilerini seninle paylaştı.","An old couple sat beside you and shared their onigiri.","おじいさんとおばあさんがとなりに座って、おにぎりをわけてくれた。"],
+rv2:["Bir öğrenci gitar çalıyordu. Gökyüzü altın rengine dönene kadar dinledin.","A student was playing guitar. You listened until the sky turned gold.","学生がギターをひいていた。空が金色になるまで聞いていた。"],
+hopMsg:["Kaplumbağa biçimli taşlarda zıplaya zıplaya karşıya geçtin!","You hopped across on the turtle-shaped stones!","亀の形の飛び石をぴょんぴょん渡った！"],
+walkMsg:["Kırmızı kapıların altından yürüdün. Rüzgârda çanlar çaldı. Biraz yoruldun ama içinde huzur var.","You walked beneath the red gates while bells rang in the wind. Tired, but at peace.","赤い鳥居の下を歩いた。風に鈴が鳴る。つかれたけど、心はおだやか。"],
+omiDone:["Bugünkü falını zaten çektin.","You've already drawn today's fortune.","今日のおみくじはもう引いた。"],omiT:["Omikuji","Omikuji","おみくじ"],
+o0:["Büyük şans! Bugün bahşişler çok daha yüksek.","Great blessing! Tips are much bigger today.","大吉！今日はチップがたくさん。"],
+o1:["Orta şans. Bugün bahşişler biraz daha yüksek.","Middle blessing. Tips are a little bigger today.","中吉。今日はチップが少し多い。"],
+o2:["Küçük şans. Sakin, güzel bir gün.","Small blessing. A calm, nice day.","吉。おだやかないい日。"],
+o3:["Kötü şans... Kâğıdı rafa bağladın, kötü şans tapınakta kalsın.","Bad luck... you tie the paper to the rack so the bad luck stays at the shrine.","凶…紙を結んで、悪い運は神社においていこう。"],
+readDone:["Bugün yeterince okudun, gözlerin yoruldu.","You've read enough today. Your eyes are tired.","今日はもう十分読んだ。"],
+readMsg:["Eski bir sözlükte güzel bir kelime buldun: {w}","You found a lovely word in an old dictionary: {w}","古い辞書できれいな言葉を見つけた：{w}"],
+readAll:["Buradaki bütün kelimeleri biliyorsun!","You already know every word here!","ここの言葉はぜんぶ覚えた！"],
+summaryT:["Günün sonu","End of the day","一日のおわり"],
+sumTxt:["{d}. gün bitti: {s} müşteri, ¥{e} kazanç. İyi uykular, {n}.","Day {d} is over: {s} customers, ¥{e} earned. Sleep well, {n}.","{d}日目おわり。お客さん{s}人、売上{e}円。おやすみ、{n}。"],
+tGoals:["Hedefler","Goals","目標"],tWords:["Kelimeler","Words","ことば"],tFriends:["Dostlar","Friends","なかま"],
+g1:["Doğum günü mektubunu oku","Read the birthday letter","誕生日の手紙を読む"],g2:["İlk müşterine servis yap","Serve your first customer","はじめてのお客さんに出す"],
+g3:["5 kusursuz içecek yap","Make 5 perfect drinks","完ぺきなドリンクを5杯"],g4:["Fushimi Inari'de omikuji çek","Draw an omikuji at Fushimi Inari","伏見稲荷でおみくじを引く"],
+g5:["Kamo Nehri kıyısında dinlen","Rest by the Kamo River","鴨川で休む"],g6:["10 Japonca kelime öğren","Learn 10 Japanese words","日本語を10こ覚える"],
+g7:["3 yeni tarif öğren","Learn 3 new recipes","新しいレシピを3つ覚える"],g8:["Kafeye bir kedi getir","Bring a cat to the café","カフェにねこをむかえる"],
+g9:["3 yıldıza ulaş","Reach 3 stars","3つ星になる"],g10:["Toplam ¥20.000 kazan","Earn ¥20,000 in total","合計2万円かせぐ"],
+g11:["Bir müdavimle yakın arkadaş ol","Become close friends with a regular","常連さんと親友になる"],g12:["5 yıldızlı kafe ol","Become a 5-star café","5つ星のカフェになる"],
+nm_haru:["Haru","Haru","ハル"],nm_fumiko:["Fumiko-san","Fumiko-san","ふみ子さん"],nm_kenji:["Kenji-san","Kenji-san","健二さん"],nm_mio:["Mio","Mio","みお"],
+d_haru:["İngilizce çalışan üniversite öğrencisi.","University student studying English.","英語を勉強している大学生。"],
+d_fumiko:["Gion'da doğmuş, eski Kyoto'yu bilen teyze.","Born in Gion, she remembers old Kyoto.","祇園生まれ。昔の京都を知っている。"],
+d_kenji:["Yorgun bir ofis çalışanı.","A tired office worker.","つかれた会社員。"],d_mio:["Hep eskiz yapan bir illüstratör.","An illustrator who's always sketching.","いつも絵をかいているイラストレーター。"],
+unknown:["Henüz tanışmadınız.","You haven't met yet.","まだ会っていない。"],
+haru0:["Merhaba! Yeni mi açıldınız? Ders çalışacak sessiz bir yer arıyordum.","Hi! Did you just open? I've been looking for a quiet place to study.","こんにちは！新しいお店ですか？勉強できる静かな場所をさがしてたんです。"],
+haru1:["Yarın İngilizce sınavım var... ama 'coffee' kelimesini asla unutmam!","English exam tomorrow... but I'll never forget the word 'coffee'!","明日は英語のテスト…でも「コーヒー」だけは絶対わすれない！"],
+haru2:["Sınavı geçtim! Bence senin latten şans getiriyor.","I passed! I think your latte is lucky.","テスト合格した！ここのラテはお守りかも。"],
+haru3:["Bir gün yurt dışında okumak istiyorum. O zamana kadar her gün buradayım.","Someday I want to study abroad. Until then, I'm here every day.","いつか留学したい。それまで毎日ここに来るね。"],
+fumiko0:["Ara ara, ne tatlı bir dükkân. Eskiden burada bir çay evi vardı.","Ara ara, what a lovely shop. There used to be a teahouse here.","あらあら、すてきなお店ね。昔ここはお茶屋さんだったのよ。"],
+fumiko1:["Gençken Gion'da dans ederdim. Kimonomun kolları hep çay kokardı.","When I was young I danced in Gion. My kimono sleeves always smelled of tea.","若いころは祇園でおどっていたの。着物のそでがいつもお茶の香りだったわ。"],
+fumiko2:["Ellerinde bir sıcaklık var. Çay bunu anlar.","There's warmth in your hands. Tea can tell.","あなたの手はあたたかいのね。お茶にはわかるのよ。"],
+fumiko3:["Kızım uzakta yaşıyor. Seni görünce onu hatırlıyorum. Teşekkür ederim, canım.","My daughter lives far away. You remind me of her. Thank you, dear.","娘は遠くに住んでいるの。あなたを見ると思い出すわ。ありがとうね。"],
+kenji0:["...Kahve. Sert olsun. Lütfen.","...Coffee. Strong. Please.","…コーヒー。こいめで。おねがいします。"],
+kenji1:["Dün gece yine 23:00'e kadar ofisteydim. Bu kahve tek molam.","Stayed at the office till 23:00 again. This coffee is my only break.","昨日も23時まで残業。このコーヒーだけが休けいなんだ。"],
+kenji2:["Aslında... eskiden resim yapardım. Kimseye söyleme.","Actually... I used to paint. Don't tell anyone.","じつは…昔は絵をかいていたんだ。ないしょだよ。"],
+kenji3:["Mio'nun resim kursuna yazıldım! Senin kafen olmasa tanışmazdık.","I joined Mio's drawing class! We'd never have met without your café.","みおさんの絵の教室に入ったよ！このカフェがなかったら出会えなかった。"],
+mio0:["Selam! Burayı çizebilir miyim? Işık çok güzel düşüyor.","Hi! Can I sketch this place? The light falls so nicely.","こんにちは！ここ、スケッチしてもいい？光がきれい。"],
+mio1:["Kafenin bir köşesini defterime çizdim, bak!","I drew a corner of your café in my sketchbook, look!","スケッチブックにカフェのすみっこをかいたよ、見て！"],
+mio2:["Kenji-san'ın çizimlerini gördüm. Çok yetenekli, biliyor muydun?","I saw Kenji's drawings. He's really talented, did you know?","健二さんの絵を見たの。すごく上手なんだよ。"],
+mio3:["Bu senin için: kafenin resmi. Duvarına astım bile!","This is for you: a painting of your café. I already hung it on your wall!","これ、あなたに。カフェの絵。もうかべにかざったよ！"],
+plant:["Saksı bitkisi","Potted plant","観葉植物"],dplant:["+%5 bahşiş","+5% tips","チップ+5%"],
+lantern:["Kâğıt fenerler","Paper lanterns","ちょうちん"],dlantern:["Kusursuz içeceklerde +1 itibar","+1 reputation per perfect drink","完ぺきなら評判+1"],
+noren:["Noren perdesi","Noren curtain","のれん"],dnoren:["Her gün +1 müşteri","+1 customer every day","お客さん+1人"],
+vase:["Sakura dalı","Sakura branch","桜の枝"],dvase:["+%5 bahşiş","+5% tips","チップ+5%"],
+record:["Plak çalar","Record player","レコードプレーヤー"],drecord:["Müşteriler %30 daha sabırlı","Customers are 30% more patient","お客さんが30%がまん強くなる"],
+cat:["Kafe kedisi Mochi","Café cat Mochi","看板ねこ・もち"],dcat:["+%10 bahşiş, çok tatlı","+10% tips, very cute","チップ+10%、とてもかわいい"],
+recShop:["Tanaka-san'ın tarif kitapları","Tanaka-san's recipe books","田中さんのレシピ本"],learnedRec:["Öğrenildi","Learned","覚えた"],newRec:["Yeni tarif: ","New recipe: ","新しいレシピ："],
+lockedRec:["Eski kitapçıda öğrenilebilir","Learn it at the old bookshop","古本屋で覚えられる"],
+marketT:["Pazar tezgâhı","Market stall","市場のお店"],decorT:["Kafeni süsle","Decorate your café","カフェをかざる"],
+lang:["Dil","Language","言語"],sound:["Ses","Sound","音"],hints:["Tarif ipuçları","Recipe hints","レシピのヒント"],on:["Açık","On","オン"],off:["Kapalı","Off","オフ"],
+reset:["Baştan başla","Start over","最初からやり直す"],saveNote:["İlerleme bu cihazda otomatik kaydedilir.","Progress saves automatically on this device.","進みぐあいはこの端末に自動で保存されます。"],
+endT:["Kyoto'nun en sevilen kafesi","Kyoto's favorite café","京都でいちばん愛されるカフェ"],
+endTxt:["Bütün hedefleri tamamladın, {n}! {c} artık mahallenin kalbi. Bu akşam müdavimlerin sana bir sürpriz hazırladı: küçük bir pasta, mumlar ve hep bir ağızdan お誕生日おめでとう! İyi ki doğdun. Oyun burada bitmiyor, istediğin kadar devam edebilirsin.","You've completed every goal, {n}! {c} is now the heart of the neighborhood. Tonight your regulars have a surprise: a little cake, candles and everyone singing お誕生日おめでとう! Happy birthday. The game doesn't end here, so keep playing as long as you like.","全部の目標を達成したね、{n}！{c}はもう町のたからもの。今夜、常連さんたちからサプライズ：小さなケーキとろうそく、みんなで「お誕生日おめでとう！」。ゲームはまだまだつづくよ。"]
+};
+const W=[["irasshaimase","いらっしゃいませ","irasshaimase","Hoş geldiniz (dükkânda)","Welcome (in a shop)"],["arigato","ありがとうございます","arigatō gozaimasu","Çok teşekkürler","Thank you very much"],["oishii","おいしい","oishii","Lezzetli","Delicious"],["matakimasu","また来ます","mata kimasu","Yine gelirim","I'll come again"],["sumimasen","すみません","sumimasen","Pardon, özür dilerim","Excuse me, sorry"],["atatakai","あたたかい","atatakai","Sıcacık","Warm"],["tsumetai","つめたい","tsumetai","Soğuk","Cold"],["tanjoubi","誕生日おめでとう","tanjōbi omedetō","Doğum günün kutlu olsun","Happy birthday"],["kawa","川","kawa","Nehir","River"],["kame","亀","kame","Kaplumbağa","Turtle"],["jinja","神社","jinja","Şinto tapınağı","Shrine"],["kitsune","狐","kitsune","Tilki","Fox"],["neko","猫","neko","Kedi","Cat"],["tomodachi","友達","tomodachi","Arkadaş","Friend"],["otsukare","お疲れ様です","otsukaresama desu","Emeğine sağlık","Thanks for your hard work"],["ohayou","おはよう","ohayō","Günaydın","Good morning"],["hon","本","hon","Kitap","Book"],["kissaten","喫茶店","kissaten","Kafe, kahvehane","Coffee shop"],["yume","夢","yume","Rüya, hayal","Dream"],["ichigoichie","一期一会","ichigo ichie","Her karşılaşma bir kez yaşanır","Treasure each meeting; it happens only once"],["komorebi","木漏れ日","komorebi","Yaprak arasından süzülen güneş","Sunlight filtering through leaves"],["natsukashii","懐かしい","natsukashii","Özlemle hatırlanan","Nostalgic, fondly remembered"],["sakura","桜","sakura","Kiraz çiçeği","Cherry blossom"],["amai","甘い","amai","Tatlı (tat)","Sweet"]];
+const WD=Object.fromEntries(W.map(w=>[w[0],w])),READ=['hon','kissaten','yume','ichigoichie','komorebi','natsukashii','sakura','amai'];
+const DR={blend:{b:'coffee',m:0,x:'none',p:400},latte:{b:'coffee',m:1,x:'none',p:500},matchaL:{b:'matcha',m:1,x:'none',p:550},hojichaL:{b:'hojicha',m:1,x:'none',p:550,c:1200},cocoaD:{b:'cocoa',m:1,x:'none',p:450,c:1000},honeyH:{b:'hojicha',m:0,x:'honey',p:550,c:1500},yuzuC:{b:'coffee',m:0,x:'yuzu',p:650,c:2000},sakuraM:{b:'matcha',m:1,x:'sakura',p:700,c:2500}};
+const ING={coffee:600,matcha:800,hojicha:700,cocoa:600,milk:500,sakura:900,honey:700,yuzu:800};
+const CC={coffee:'#4a2c1a',matcha:'#6f9a3a',hojicha:'#8a5530',cocoa:'#5a3424',milk:'#f4f1ea',sakura:'#f5a6bf',honey:'#e8a93a',yuzu:'#f2d43d'};
+const MC={coffee:'#b98a5e',matcha:'#a9c97f',hojicha:'#c99a6c',cocoa:'#9c6b4e'};
+const DEC={plant:1500,lantern:2500,noren:3000,vase:3500,record:4000,cat:6000};
+const NPC={haru:{lk:{sk:'#f1c9a5',hr:'#3b2a20',tp:'#5e8d6a',st:0},fav:[['latte','iced']]},fumiko:{lk:{sk:'#f1d2b6',hr:'#cfcac3',tp:'#7d5a9e',st:3,gl:1},fav:[['hojichaL','hot'],['matchaL','hot']]},kenji:{lk:{sk:'#e2b08a',hr:'#1c1c24',tp:'#2d3a5c',st:0,tie:1},fav:[['blend','hot']]},mio:{lk:{sk:'#f6d2b8',hr:'#7b4a2e',tp:'#e0a33a',st:2,ber:1},fav:[['sakuraM','iced'],['matchaL','iced']]}};
+const NM=['Yuki','Sora','Aoi','Ren','Kaito','Emi','Takumi','Nana','Riko','Sho','Hina','Daichi'],NMJ=['ゆき','そら','あおい','れん','かいと','えみ','たくみ','なな','りこ','しょう','ひな','だいち'];
+const SK=['#f6d2b8','#f1c9a5','#e2b08a','#c98e66'],HR=['#2b1d16','#3b2a20','#5a3a24','#1c1c24','#7b4a2e','#a0522d'],TP=['#5e8d6a','#c9544a','#3d5a99','#e0a33a','#8a6fb3','#4b8fa6','#d97a9b','#6b6b6b'];
+
+Object.assign(I,{
+g1:["Dört müdavimle de tanış","Meet all four regulars","常連さん4人と出会う"],
+in1:["(Kyoto... Gerçekten buraya taşındım!)","(Kyoto... I really moved here!)","（京都…本当に引っこしてきたんだ！）"],
+in2:["(Ve bugün kendi kafemi açıyorum. Biraz heyecanlıyım...)","(And today I open my very own café. I'm a little nervous...)","（そして今日、自分のカフェをオープンする。ちょっとドキドキ…）"],
+in3:["(Kapıdan çıkıp telefondan haritaya bakayım. Kafem Gion'da!)","(Out the door, then I'll check the map on my phone. My café is in Gion!)","（外に出て、スマホで地図を見よう。カフェは祇園にある！）"],
+n_home:["(Küçük ama benim. Pencereden Yasaka Pagodası görünüyor.)","(Small, but mine. I can see the Yasaka Pagoda from my window.)","（小さいけど、わたしの部屋。窓から八坂の塔が見える。）"],
+n_cafe:["(Benim kafem... Kahve kokusu her seferinde içimi ısıtıyor.)","(My café... the smell of coffee gets me every time.)","（わたしのカフェ…コーヒーの香りにいつもほっとする。）"],
+n_market:["(Nishiki Pazarı! Her yer ızgara mochi kokuyor.)","(Nishiki Market! It smells like grilled mochi everywhere.)","（錦市場！焼きもちのいいにおい。）"],
+n_river:["(Kamo Nehri... Su sesi kafamı boşaltıyor.)","(The Kamo River... the sound of water clears my head.)","（鴨川…水の音で頭がすっきりする。）"],
+n_shrine:["(Binlerce torii... Tilkiler beni izliyor gibi.)","(Thousands of torii... it feels like the foxes are watching me.)","（千本鳥居…狐たちに見られている気がする。）"],
+n_books:["(Eski kitap kokusu. Tanaka-san yine gözlüğünün üstünden gülümsüyor.)","(The smell of old books. Tanaka-san smiles over his glasses.)","（古い本のにおい。田中さんがめがねの上からほほえむ。）"],
+morning:["(Günaydın Kyoto! Yeni bir gün.)","(Good morning, Kyoto! A brand new day.)","（おはよう、京都！新しい一日。）"],
+rv0:["(Ayakkabılarımı çıkarıp suyu izledim. İçim hafifledi.)","(I took off my shoes and watched the water. I feel lighter.)","（くつをぬいで川をながめた。心が軽くなった。）"],
+rv1:["(Yaşlı bir çift yanıma oturup onigirilerini benimle paylaştı. Ne tatlılar!)","(An old couple sat beside me and shared their onigiri. So sweet!)","（おじいさんとおばあさんが、おにぎりをわけてくれた。やさしいな。）"],
+rv2:["(Bir öğrenci gitar çalıyordu. Gökyüzü altın rengine dönene kadar dinledim.)","(A student was playing guitar. I listened until the sky turned gold.)","（学生がギターをひいていた。空が金色になるまで聞いていた。）"],
+hopMsg:["(Hop, hop! Kaplumbağa taşlarından karşıya geçtim!)","(Hop, hop! I crossed on the turtle stones!)","（ぴょん、ぴょん！亀の飛び石をわたった！）"],
+walkMsg:["(Kırmızı kapıların altında yürüdüm. Rüzgârda çanlar çalıyor... Yoruldum ama içim huzurlu.)","(I walked under the red gates while bells rang in the wind. Tired, but at peace.)","（赤い鳥居の下を歩いた。風に鈴の音…つかれたけど、おだやかな気持ち。）"],
+readMsg:["(Eski bir sözlükte güzel bir kelime buldum: {w})","(I found a lovely word in an old dictionary: {w})","（古い辞書できれいな言葉を見つけた：{w}）"],
+readDone:["(Bugün yeterince okudum, gözlerim yoruldu.)","(I've read enough today. My eyes are tired.)","（今日はもう十分読んだ。）"],
+readAll:["(Buradaki bütün kelimeleri biliyorum artık!)","(I already know every word here!)","（ここの言葉はぜんぶ覚えた！）"],
+omiDone:["(Bugünkü falımı zaten çektim.)","(I already drew today's fortune.)","（今日のおみくじはもう引いた。）"],
+tired:["(Çok yorgunum... Biraz dinlenmeli ya da uyumalıyım.)","(I'm exhausted... I should rest or get some sleep.)","（くたくた…休むか、寝なきゃ。）"],
+notSleepy:["(Daha çok erken, hiç uykum yok.)","(It's too early, I'm not sleepy at all.)","（まだ早い。ぜんぜんねむくない。）"],
+closedLate:["(Saat 18'i geçti, bugün açmak için geç.)","(It's past six. Too late to open today.)","（もう18時すぎ。今日はもう開けられない。）"],
+tooLate:["Gece yarısı olmuş, eve dönüp uyudum.","It was nearly midnight, so I went home to sleep.","もう真夜中。家に帰って寝た。"],
+noMoney:["(Param yetmiyor...)","(I can't afford that...)","（お金が足りない…）"],
+outOf:["(Eyvah, {i} kalmamış! Pazardan almam lazım.)","(Oh no, I'm out of {i}! I need to buy more at the market.)","（あ、{i}がない！市場で買わなきゃ。）"],
+pickBase:["(Bardak daha boş!)","(The cup is still empty!)","（カップがまだからっぽ！）"],
+needCup:["(Önce bir bardak seçmeliyim: sıcak kupa ya da buzlu bardak.)","(I need a cup first: the hot mug or the iced glass.)","（先にカップ：ホットはマグ、アイスはグラス。）"],
+shiftOpen:["(Tabelayı AÇIK'a çevirdim. Hadi bakalım!)","(I flipped the sign to OPEN. Here we go!)","（看板を「営業中」に。さあ、がんばろう！）"],
+shiftEnd:["(Kapattım! Bugün {n} müşteri, ¥{y} kazanç.)","(Closed! {n} customers and ¥{y} today.)","（閉店！今日は{n}人、{y}円。）"],
+lateClose:["(Saat 20:00, kapanış vakti.)","(It's 20:00, closing time.)","（20時、閉店の時間。）"],
+tut1:["(İlk müşterim! Siparişi baloncukta görüyorum.)","(My first customer! I can see the order in the bubble.)","（最初のお客さん！注文はふきだしに出てる。）"],
+tut2:["(Önce bardak: sıcaklar için kupa, buzlular için cam bardak.)","(Cup first: the mug for hot drinks, the glass for iced ones.)","（まずカップ：ホットはマグ、アイスはグラス。）"],
+tut3:["(Sonra tezgâhtaki kutulardan baz, süt ve ekstra... ve zile basıp servis! Yanlış olursa çöpe.)","(Then the base, milk and extras from the counter... and ring the bell to serve! Mistake? Trash it.)","（それからベース、ミルク、トッピング…ベルを鳴らして出す！まちがえたらゴミ箱へ。）"],
+replyQ:["(Ne desem...?)","(What should I say...?)","（なんて言おう…？）"],
+c_enc:["Yaparsın, eminim!","You've got this!","きっと大丈夫！"],c_lis:["Biraz daha anlatsana.","Tell me more.","もっと聞かせて。"],c_qui:["(Gülümseyip başımı sallarım.)","(Just smile and nod.)","（にっこりうなずく。）"],
+rGood:["Teşekkürler! Ama... ben {tp} istemiştim.","Thanks! But... I wanted it {tp}.","ありがとう。でも…{tp}がよかったな。"],
+rWrong:["Hmm... bu benim sipariş ettiğim değil. Yarısını ödeyeyim.","Hmm... this isn't what I ordered. I'll pay half.","あれ…注文とちがう。半分だけ払うね。"],
+rLeft:["(Çok beklettim... sessizce çıkıp gitti.)","(I kept them waiting too long... they quietly left.)","（待たせすぎた…静かに帰ってしまった。）"],
+rSorry:["(Eğilip özür diledim: すみません！ Anlayışla gülümsedi.)","(I bowed: すみません! They smiled kindly.)","（「すみません！」とおじぎ。やさしく笑ってくれた。）"],
+mirror:["(Aynadaki ben. Bugün de iyi görünüyorum!)","(Me in the mirror. Looking good today!)","（鏡の中のわたし。今日もいい感じ！）"],
+changeLook:["Görünüşümü değiştireyim","Let me change my look","見た目を変えよう"],fine:["Böyle iyiyim","I'm good like this","このままでいい"],
+a_mirror:["Ayna","Mirror","鏡"],a_win:["Pencere","Window","窓"],a_map:["Dışarı çık","Go out","出かける"],a_sleep:["Uyu","Sleep","寝る"],a_open:["Kafeyi aç","Open the café","開店する"],
+phone:["Telefon","Phone","スマホ"],back:["Telefonu kaldır","Put the phone away","スマホをしまう"],walking:["Yürüyorum...","Walking...","歩いている…"],wake:["Uyan","Wake up","起きる"],
+bell:["Zil","Bell","ベル"],trash:["Çöp","Trash","ゴミ箱"],s_sakura:["Sakura","Sakura","桜"],
+obachan:["Teyze","Obachan","おばちゃん"],tanaka:["Tanaka-san","Tanaka-san","田中さん"],
+ob1:["いらっしゃい！ Bugün her şey taze, kızım!","いらっしゃい! Everything's fresh today, dear!","いらっしゃい！今日も新鮮だよ！"],
+ta1:["Ho ho, tarif mi arıyorsun? Şu kitaplara bir bak.","Ho ho, looking for recipes? Have a look at these.","ほっほっ、レシピかい？このへんを見てごらん。"],
+cc_title:["Bu benim","This is me","これがわたし"],cc_st:["Saç modeli","Hairstyle","かみがた"],cc_hr:["Saç rengi","Hair color","かみの色"],cc_tp:["Kıyafet","Outfit","服"],cc_sk:["Ten","Skin","はだ"],cc_go:["Kyoto'ya!","To Kyoto!","京都へ！"],
+menuT:["Menü","Menu","メニュー"],closeCafe:["Kafeyi kapat","Close the café","閉店する"]
+});
+const G=[['g1',()=>S.met.length>=4],['g2',()=>S.st.served>=1],['g3',()=>S.st.perfect>=5],['g4',()=>S.f.omi],['g5',()=>S.f.rest],['g6',()=>S.words.length>=10],['g7',()=>S.rec.length>=6],['g8',()=>S.dec.includes('cat')],['g9',()=>rate()>=3],['g10',()=>S.st.earned>=20000],['g11',()=>Object.values(S.fr).some(v=>v>=5)],['g12',()=>rate()>=5],['g13',()=>S.photos.length>=5],['g14',()=>S.photos.length>=9],['g15',()=>S.f.v_arashiyama],['g16',()=>S.f.vend],['g17',()=>S.pet>=3],['g18',()=>S.f.pray],['g19',()=>S.f.d7],['g20',()=>S.rec.length>=8],['g21',()=>Object.values(S.q).every(v=>v===2)],['g22',()=>Object.keys(AREAS).every(k=>S.f['v_'+k])]];
+const PL={arashiyama:[150,232],kamo:[222,160],teramachi:[170,300],gion:[222,346],higashiyama:[256,410],inari:[214,500]};
+const PREF={haru:'enc',fumiko:'lis',kenji:'qui',mio:'enc'};
+const XL={ob:{sk:'#f1c9a5',hr:'#8a8580',tp:'#3d5a99',st:3},ta:{sk:'#e2b08a',hr:'#d8d4ce',tp:'#5a4a3a',st:0,gl:1}};
+const LK={st:[0,1,2,3],hr:['#2b1d16','#5a3a24','#a0522d','#c9a06a','#d97a9b','#3d4f8a'],tp:['#d97a9b','#5e8d6a','#3d5a99','#e0a33a','#8a6fb3','#f4f1ea'],sk:['#f6d2b8','#f1c9a5','#e2b08a','#c98e66']};
+const BASES=['coffee','matcha','hojicha','cocoa'],EXTRAS=['sakura','honey','yuzu'];
+
+let S=null,L=0,mode='idle',SV={},MOD=0,MT='',DLG=0,pendEnd=0,sure=0,AC,busy=0,CCL=null,CCE=0,lastFx='';
+const KEY='kyotoCafe.v3',$=id=>document.getElementById(id),r=a=>a[Math.floor(Math.random()*a.length)];
+const t=k=>(I[k]||[k,k,k])[L],f=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{try{if(S)localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const rate=()=>Math.min(5,1+Math.floor(S.rep/25)),has=k=>S.dec.includes(k),night=()=>S.time>=19*60,yen=n=>'¥'+n.toLocaleString('en-US');
+const clock=()=>String(Math.floor(S.time/60)%24).padStart(2,'0')+':'+String(S.time%60).padStart(2,'0');
+const pn=k=>k==='cafe'?esc(S.cafe):AREAS[k]?t('ar_'+k):t(k),mean=w=>L===0?w[3]:w[4],newCup=()=>({v:null,bs:[],m:0,xs:[]});
+const tt=k=>{const c=curA(),far=['inari','arashiyama'];return k===c?0:(far.includes(k)||far.includes(c))?40:20};
+const fresh=(name,cafe,look)=>({v:2,name,cafe,look,day:1,time:480,yen:3000,en:100,rep:0,inv:{coffee:6,matcha:4,hojicha:0,cocoa:0,milk:8,sakura:0,honey:0,yuzu:0},rec:['blend','latte','matchaL'],dec:[],words:[],fr:{haru:0,fumiko:0,kenji:0,mio:0},met:[],f:{},st:{served:0,perfect:0,earned:0},d:{e:0,s:0},gd:[],sc:'home',from:'home',area:'kamo',ax:150,px:150,bag:{},photos:[],q:{haru:0,fumiko:0,kenji:0,mio:0},pet:0,prayDay:0,tutW:0,luck:1,omiDay:0,readDay:0,snd:1,hint:1,lang:0,tut:0});
+
+function snd(n,ty='sine'){if(!S||!S.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const z=AC.currentTime;n.forEach((q,i)=>{const o=AC.createOscillator(),g=AC.createGain(),s=z+i*.09;o.type=ty;o.frequency.value=q;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.12,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.32);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+.36)})}catch(e){}}
+let TQ=[],TB=0;
+function toast(s){TQ.push(s);if(!TB)nextT()}
+function nextT(){const el=$('toast'),s=TQ.shift();if(!s){TB=0;el.classList.remove('show');return}TB=1;el.textContent=s;el.classList.add('show');setTimeout(nextT,1700)}
+function learn(id){if(!S.words.includes(id)){S.words.push(id);toast(t('learned')+WD[id][1]+' ('+WD[id][2]+')')}}
+let THT;function think(s){const e=$('think');if(mode==='serve'&&S){e.style.top=vb(200,392)[1]+'px';e.style.transform='translate(-50%,-100%)'}else{e.style.top='';e.style.transform=''}e.textContent=s;e.classList.add('show');clearTimeout(THT);THT=setTimeout(()=>e.classList.remove('show'),3200)}
+function vb(x,y){const el=$('scene'),w=el.clientWidth,h=el.clientHeight;if(S&&isOut(S.sc)){const s=Math.min(w/280,h/500);return[(w-280*s)/2+(x-60)*s,h-500*s+(y-140)*s]}const s=Math.min(w/400,h/640);return[(w-400*s)/2+x*s,(h-640*s)/2+y*s]}
+function pop(x,y,txt,cl=''){const[a,b]=vb(x,y),e=document.createElement('div');e.className='coin '+cl;e.textContent=txt;e.style.left=a+'px';e.style.top=b+'px';$('fx').appendChild(e);setTimeout(()=>e.remove(),1500)}
+
+/* ===== drawing ===== */
+function sky(){const h=S.time/60;return h<10?['#9cc8ea','#ffd9b8']:h<16?['#5fa6df','#d2ebf8']:h<19?['#c96b8f','#ffb27a']:['#151a3a','#3a3f7a']}
+function pal(){const h=S.time/60;return h>=19?['#232a4f','#141933']:h>=16?['#6d6a7a','#4a3e55']:['#7f9e6a','#5b6680']}
+const defs=(x='',y1=0,y2=420)=>{const c=sky();return`<defs><linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="0" y1="${y1}" x2="0" y2="${y2}"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>${x}</defs>`};
+const BG=(c,y0=-600,h=1900)=>`<rect x="-600" y="${y0}" width="1600" height="${h}" fill="${c}"/>`;
+function tint(){const h=S.time/60;return h>=19?`<rect x="-600" y="-600" width="1600" height="1900" fill="#0d1440" opacity=".3" pointer-events="none"/>`:h>=16?`<rect x="-600" y="-600" width="1600" height="1900" fill="#ff8a4a" opacity=".1" pointer-events="none"/>`:''}
+function twinkle(mx,my){if(night())return[[30,90],[90,120],[150,80],[210,110],[280,86],[340,130],[370,76],[60,150],[120,140]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`).join('')+`<circle cx="${mx}" cy="${my}" r="15" fill="#fdf3c8"/>`;return S.time>=16*60?`<circle cx="${mx-60}" cy="${my+70}" r="22" fill="#ffe1a0" opacity=".9"/>`:''}
+function pagoda(x,y,s,c){let o=`<rect x="${x-1.5*s}" y="${y-102*s}" width="${3*s}" height="${26*s}" fill="${c}"/>`;for(let i=0;i<5;i++){const w=(46-i*6)*s,b=y-i*16*s;o+=`<rect x="${x-w*.3}" y="${b-12*s}" width="${w*.6}" height="${12*s}" fill="${c}"/><path d="M${x-w/2} ${b-10*s}L${x-w*.32} ${b-17*s}H${x+w*.32}L${x+w/2} ${b-10*s}Z" fill="${c}"/>`}return o}
+function town(y,h,c){let o=`<path d="M-200 ${y-34}Q70 ${y-84} 160 ${y-50}T330 ${y-62}T600 ${y-40}V${y+300}H-200Z" fill="${h}"/>`+pagoda(262,y-2,1,c);for(let i=-2;i<12;i++){const x=i*44-14,q=14+((i+5)*37)%16;o+=`<path d="M${x-4} ${y-q+6}L${x+20} ${y-q-8}L${x+44} ${y-q+6}Z" fill="${c}"/><rect x="${x}" y="${y-q+5}" width="40" height="${q+80}" fill="${c}"/>`;if(night()&&i%2)o+=`<rect x="${x+14}" y="${y-q+14}" width="8" height="6" fill="#ffd27a"/>`}return o}
+function tag(x,y,s){const w=[...s].length*(L===2?13.5:7.2)+20;return`<g class="tag"><rect x="${x-w/2}" y="${y-13}" width="${w}" height="26" rx="13"/><text x="${x}" y="${y+5}" text-anchor="middle">${s}</text></g>`}
+const hs=(a,inner,tx,ty,lab,v='')=>`<g class="hs" data-a="${a}" data-v="${v}" role="button" aria-label="${lab}">${inner}${lab?tag(tx,ty,lab):''}</g>`;
+function person(x,y,p,m){let o='';
+ if(p.st==2)o+=`<rect x="${x-40}" y="${y-30}" width="80" height="96" rx="34" fill="${p.hr}"/>`;
+ o+=`<path d="M${x-64} ${y+130}Q${x-62} ${y+46} ${x} ${y+42}Q${x+62} ${y+46} ${x+64} ${y+130}Z" fill="${p.tp}"/><rect x="${x-9}" y="${y+24}" width="18" height="22" fill="${p.sk}"/>`;
+ if(p.tie)o+=`<path d="M${x-14} ${y+44}L${x} ${y+62}L${x+14} ${y+44}Z" fill="#fff"/><path d="M${x-4} ${y+50}h8l-2 32h-4z" fill="#e2442f"/>`;
+ o+=`<circle cx="${x}" cy="${y}" r="34" fill="${p.sk}"/><path d="M${x-36} ${y+6}Q${x-40} ${y-42} ${x} ${y-42}Q${x+40} ${y-42} ${x+36} ${y+6}Q${x+26} ${y-16} ${x+4} ${y-16}Q${x-22} ${y-14} ${x-36} ${y+6}Z" fill="${p.hr}"/>`;
+ if(p.st==1)o+=`<rect x="${x-40}" y="${y-14}" width="13" height="44" rx="6" fill="${p.hr}"/><rect x="${x+27}" y="${y-14}" width="13" height="44" rx="6" fill="${p.hr}"/>`;
+ if(p.st==3)o+=`<circle cx="${x+4}" cy="${y-46}" r="14" fill="${p.hr}"/>`;
+ if(p.ber)o+=`<ellipse cx="${x-4}" cy="${y-38}" rx="35" ry="11" fill="#c9544a"/><circle cx="${x-4}" cy="${y-50}" r="3" fill="#c9544a"/>`;
+ o+=m=='h'?`<path d="M${x-18} ${y+5}q6-7 12 0M${x+6} ${y+5}q6-7 12 0" stroke="#2a2220" stroke-width="3" fill="none" stroke-linecap="round"/>`:`<circle cx="${x-12}" cy="${y+3}" r="3.6" fill="#2a2220"/><circle cx="${x+12}" cy="${y+3}" r="3.6" fill="#2a2220"/>`;
+ if(m=='s')o+=`<path d="M${x-19} ${y-9}l10 4M${x+19} ${y-9}l-10 4" stroke="#2a2220" stroke-width="2.5"/>`;
+ if(p.gl)o+=`<circle cx="${x-12}" cy="${y+3}" r="9" fill="none" stroke="#3a3a3a" stroke-width="2"/><circle cx="${x+12}" cy="${y+3}" r="9" fill="none" stroke="#3a3a3a" stroke-width="2"/><path d="M${x-3} ${y+3}h6" stroke="#3a3a3a" stroke-width="2"/>`;
+ o+=`<circle cx="${x-21}" cy="${y+14}" r="6" fill="#f29c9c" opacity=".5"/><circle cx="${x+21}" cy="${y+14}" r="6" fill="#f29c9c" opacity=".5"/>`;
+ o+=m=='s'?`<path d="M${x-6} ${y+22}q6-5 12 0" stroke="#2a2220" stroke-width="2.5" fill="none" stroke-linecap="round"/>`:m=='h'?`<path d="M${x-7} ${y+16}q7 8 14 0" stroke="#2a2220" stroke-width="2.5" fill="#c9544a" stroke-linecap="round"/>`:`<path d="M${x-5} ${y+19}h10" stroke="#2a2220" stroke-width="2.5" stroke-linecap="round"/>`;
+ return o}
+const portrait=(lk,m='h')=>`<svg viewBox="-46 -56 92 92">${person(0,0,lk,m)}</svg>`;
+const big=(x,y,s,inner)=>`<g transform="translate(${x} ${y}) scale(${s})">${inner}</g>`;
+
+function sHome(){const n=night(),[hc,rc]=pal(),lk=S.look;
+ let o=defs(`<clipPath id="cw"><rect x="120" y="110" width="180" height="190"/></clipPath><clipPath id="cm"><ellipse cx="58" cy="215" rx="36" ry="78"/></clipPath>`,110,300)+BG(n?'#7d6c5a':'#efe0c6')+BG('#c9b27a',520,900)+`<rect x="-600" y="514" width="1600" height="8" fill="#8a6a42"/>`+[...Array(7)].map((_,i)=>`<path d="M${-60+i*90} 522L${-160+i*120} 660" stroke="#a8915c" stroke-width="3"/>`).join('');
+ o+=hs('win',`<g clip-path="url(#cw)"><rect x="120" y="110" width="180" height="190" fill="url(#sk)"/>${twinkle(250,140)}${town(300,hc,rc)}</g><rect x="120" y="110" width="180" height="190" fill="none" stroke="#7a5233" stroke-width="8"/><path d="M210 110V300M120 205H300" stroke="#7a5233" stroke-width="4"/>`,210,94,t('a_win'));
+ o+=`<rect x="110" y="300" width="200" height="12" rx="3" fill="#a86e48"/><path d="M262 300l3-20h22l3 20z" fill="#c8734a"/><ellipse cx="270" cy="268" rx="6" ry="14" fill="#6f9a4a" transform="rotate(-25 270 268)"/><ellipse cx="284" cy="266" rx="6" ry="15" fill="#7fae55" transform="rotate(22 284 266)"/>`;
+ o+=hs('mirror',`<ellipse cx="58" cy="215" rx="43" ry="85" fill="#a86e48"/><ellipse cx="58" cy="215" rx="36" ry="78" fill="#cfe3ee"/><g clip-path="url(#cm)">${big(58,226,.72,person(0,0,lk,'h'))}<path d="M28 170l22-22M30 205l44-44" stroke="#fff" stroke-width="4" opacity=".45"/></g>`,58,116,t('a_mirror'));
+ o+=`<rect x="28" y="330" width="60" height="66" rx="5" fill="#fff"/><rect x="28" y="330" width="60" height="18" rx="5" fill="#e2442f"/><text x="58" y="384" text-anchor="middle" font-size="28" font-weight="900" fill="#1d2236">${S.day}</text>`;
+ o+=hs('exit',`<rect x="318" y="170" width="90" height="350" fill="#a7784f"/><path d="M326 178h74v342h-74z" fill="#f4ead6" stroke="#7a5233" stroke-width="3"/><path d="M363 178v342M326 264h74M326 350h74M326 436h74" stroke="#7a5233" stroke-width="3"/><circle cx="332" cy="350" r="4" fill="#7a5233"/>`,363,156,t('a_map'));
+ o+=`<ellipse cx="262" cy="584" rx="92" ry="26" fill="#6b4226"/><ellipse cx="262" cy="574" rx="92" ry="26" fill="#9a6438"/><rect x="232" y="542" width="22" height="24" rx="4" fill="#2f4a8a"/><path d="M254 548q9 0 9 7t-9 7" stroke="#2f4a8a" stroke-width="4" fill="none"/><rect x="272" y="556" width="40" height="10" rx="2" fill="#c9544a" transform="rotate(-8 292 560)"/>`;
+ o+=hs('sleep',`<path d="M-60 566h196l28 90h-224z" fill="#f4f1ea"/><path d="M-60 596h206l16 60h-222z" fill="${lk.tp}" opacity=".85"/><ellipse cx="16" cy="578" rx="34" ry="12" fill="#fff"/>`,50,546,t('a_sleep'));
+ return o+(n?`<circle cx="262" cy="560" r="140" fill="#ffd27a" opacity=".1"/>`:'')+tint()}
+
+function sPhone(){const lk=S.look;
+ let o=`<defs><clipPath id="ps"><rect x="80" y="104" width="240" height="452" rx="12"/></clipPath></defs>`+BG('#26305a')+[[60,120,60],[340,200,80],[120,470,70],[330,560,50]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity=".05"/>`).join('');
+ o+=`<rect x="64" y="70" width="272" height="520" rx="36" fill="#1d1d24"/><rect x="170" y="82" width="60" height="10" rx="5" fill="#000"/><g clip-path="url(#ps)"><rect x="80" y="104" width="240" height="452" fill="#efe2c4"/>`+[...Array(11)].map((_,i)=>`<path d="M${80+i*24} 104V556" stroke="#e0cfa8" stroke-width="2"/>`).join('')+[...Array(19)].map((_,i)=>`<path d="M80 ${104+i*24}H320" stroke="#e0cfa8" stroke-width="2"/>`).join('')+`<path d="M322 104Q286 220 316 320T296 556H330V104Z" fill="#c8d8a8"/><text x="302" y="250" font-size="13" fill="#6f8f5e" font-weight="900">東山</text><path d="M214 104C204 200 234 300 218 400S232 520 226 556" stroke="#7ab3d6" stroke-width="10" fill="none"/><text x="232" y="430" font-size="13" fill="#4b8fa6" font-weight="900">鴨川</text><rect x="80" y="104" width="240" height="32" fill="#e2442f"/><text x="200" y="125" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">Kyoto · ${clock()}</text>`;
+ o+=Object.entries(PL).map(([k,[x,y]])=>{const h=k===curA();return hs('go',`<circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle cx="${x}" cy="${y}" r="${h?12:10}" fill="${h?'#2f4a8a':'#e2442f'}" stroke="#fffaf2" stroke-width="3"/>`,x,y-25,pn(k)+(h?'':' · '+tt(k)+t('min')),k)}).join('')+`</g>`;
+ o+=`<path d="M-80 660L-30 520Q10 470 64 498L70 660Z" fill="${lk.tp}"/><ellipse cx="60" cy="500" rx="26" ry="40" fill="${lk.sk}" transform="rotate(20 60 500)"/><ellipse cx="80" cy="436" rx="10" ry="24" fill="${lk.sk}" transform="rotate(14 80 436)"/>`;
+ o+=`<path d="M480 660L430 520Q390 470 336 498L330 660Z" fill="${lk.tp}"/><ellipse cx="340" cy="500" rx="26" ry="40" fill="${lk.sk}" transform="rotate(-20 340 500)"/><ellipse cx="320" cy="436" rx="10" ry="24" fill="${lk.sk}" transform="rotate(-14 320 436)"/>`;
+ return o}
+
+function drawCup(x,y){const u=SV.cup;if(!u||!u.v)return'';const b=u.bs.length>1?'#7a6a55':u.bs[0]?(u.m?MC[u.bs[0]]:CC[u.bs[0]]):(u.m?'#f4f1ea':null),pc=SV.pour?'pour':'';let o='';
+ if(u.v==='iced'){o+=`<path d="M${x-20} ${y-64}H${x+20}L${x+15} ${y}H${x-15}Z" fill="#ffffff66" stroke="#fff" stroke-width="2"/>`;if(b)o+=`<path class="${pc}" d="M${x-18} ${y-46}H${x+18}L${x+15} ${y-1}H${x-15}Z" fill="${b}"/>`;o+=`<rect x="${x-13}" y="${y-54}" width="11" height="11" rx="2" fill="#fff" opacity=".85"/><rect x="${x+1}" y="${y-48}" width="11" height="11" rx="2" fill="#fff" opacity=".85"/>`}
+ else{o+=`<path d="M${x+18} ${y-34}q14 0 14 12t-14 12" stroke="#fffaf2" stroke-width="5" fill="none"/><rect x="${x-20}" y="${y-44}" width="40" height="44" rx="8" fill="#fffaf2"/><rect x="${x-20}" y="${y-22}" width="40" height="5" fill="#e2442f"/>`;if(b)o+=`<ellipse class="${pc}" cx="${x}" cy="${y-40}" rx="16" ry="4" fill="${b}"/><path class="steam" d="M${x-6} ${y-50}q-6-8 0-16t0-16M${x+7} ${y-50}q-6-8 0-16" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>`}
+ const top=u.v==='iced'?y-64:y-44;
+ if(u.xs.includes('sakura'))o+=[[-7,0],[5,-3],[0,-8]].map(([a,c])=>`<circle cx="${x+a}" cy="${top+c}" r="4.5" fill="#f5a6bf" stroke="#fff"/>`).join('');
+ if(u.xs.includes('honey'))o+=`<path d="M${x-12} ${top+3}q6 7 12 0t12 0" stroke="#e8a93a" stroke-width="3.5" fill="none"/>`;
+ if(u.xs.includes('yuzu'))o+=`<circle cx="${x+17}" cy="${top}" r="8" fill="#f2d43d" stroke="#fffaf2" stroke-width="2"/>`;
+ return o}
+function item(k,x,y,lab,body,stock){const sv=mode==='serve',z=stock===0;return`<g class="${sv?'hs':''}" ${sv?`data-a="add" data-v="${k}" role="button" aria-label="${lab}"`:''} opacity="${z?.5:1}"><rect x="${x-27}" y="${y-44}" width="54" height="86" fill="transparent"/>${body}<text class="lb" x="${x}" y="${y+30}" text-anchor="middle">${lab}</text>${stock!=null?`<circle cx="${x+17}" cy="${y-30}" r="10" fill="${z?'#e2442f':'#1b2547'}"/><text x="${x+17}" y="${y-26}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${stock}</text>`:''}</g>`}
+function counter(){let o=`<rect x="-600" y="396" width="1600" height="14" fill="#9a6438"/>`+BG('#b07a4a',410,900)+[440,500,560,620].map(y=>`<path d="M-600 ${y}H1000" stroke="#a06d40" stroke-width="2"/>`).join('');
+ [...BASES,...EXTRAS].forEach((k,i)=>{const x=34+i*55,y=460,c=CC[k],tin=i<4;o+=item(k,x,y,t(k==='sakura'?'s_sakura':k),tin?`<rect x="${x-18}" y="${y-26}" width="36" height="42" rx="6" fill="#f4ead8" stroke="#7a5233" stroke-width="2"/><rect x="${x-19}" y="${y-31}" width="38" height="10" rx="4" fill="${c}"/><circle cx="${x}" cy="${y-2}" r="9" fill="${c}"/>`:`<rect x="${x-12}" y="${y-22}" width="24" height="38" rx="7" fill="${c}" stroke="#7a5233" stroke-width="2"/><rect x="${x-5}" y="${y-34}" width="10" height="14" rx="2" fill="${c}" stroke="#7a5233" stroke-width="2"/><rect x="${x-9}" y="${y-8}" width="18" height="12" rx="2" fill="#fffaf2"/>`,S.inv[k])});
+ const y=578;
+ o+=item('hot',36,y,t('hot'),`<path d="M53 ${y-22}q12 0 12 10t-12 10" stroke="#7a5233" stroke-width="3" fill="none"/><rect x="19" y="${y-30}" width="34" height="34" rx="6" fill="#fffaf2" stroke="#7a5233" stroke-width="2"/><rect x="19" y="${y-16}" width="34" height="4" fill="#e2442f"/>`);
+ o+=item('iced',92,y,t('iced'),`<path d="M76 ${y-34}H108L104 ${y+4}H80Z" fill="#dff1fa" stroke="#7a9fb3" stroke-width="2"/><rect x="83" y="${y-26}" width="9" height="9" rx="2" fill="#fff"/><rect x="94" y="${y-18}" width="9" height="9" rx="2" fill="#fff"/>`);
+ o+=item('milk',148,y,t('milk'),`<path d="M134 ${y-30}h24l4 34h-32z" fill="#f4f1ea" stroke="#7a5233" stroke-width="2"/><path d="M158 ${y-30}l8-7" stroke="#7a5233" stroke-width="3"/><rect x="136" y="${y-16}" width="24" height="6" fill="#4b8fa6"/>`,S.inv.milk);
+ o+=`<ellipse cx="226" cy="${y+2}" rx="48" ry="12" fill="#7a4a2a" opacity=".45"/>`+(mode==='serve'?big(226,y,1.3,drawCup(0,0)):'');
+ if(mode==='serve'){o+=hs('bell',`<rect x="282" y="${y-44}" width="50" height="86" fill="transparent"/><path d="M290 ${y}q0-30 17-30t17 30z" fill="#f2c14e" stroke="#a07a1a" stroke-width="2"/><rect x="285" y="${y}" width="44" height="7" rx="3" fill="#a07a1a"/><circle cx="307" cy="${y-32}" r="4" fill="#a07a1a"/><text class="lb" x="307" y="${y+30}" text-anchor="middle">${t('bell')}</text>`,0,0,'');
+  o+=hs('trash',`<rect x="338" y="${y-44}" width="50" height="86" fill="transparent"/><path d="M348 ${y-26}h28l-3 30h-22z" fill="#8e95a0"/><rect x="345" y="${y-32}" width="34" height="7" rx="2" fill="#6a717c"/><text class="lb" x="362" y="${y+30}" text-anchor="middle">${t('trash')}</text>`,0,0,'')}
+ return o}
+
+function sCafe(){const n=night(),c=mode==='serve'?SV.cur:null,R=SV.react;
+ let o=defs(`<clipPath id="cw"><rect x="124" y="80" width="152" height="300"/></clipPath>`,80,380)+BG(n?'#8f6a47':'#c69c6d')+[...Array(24)].map((_,i)=>`<path d="M${i*40-220} -200V400" stroke="#0000001a" stroke-width="2"/>`).join('');
+ o+=`<g clip-path="url(#cw)"><rect x="124" y="80" width="152" height="300" fill="url(#sk)"/>${twinkle(250,120)}<rect x="110" y="276" width="190" height="110" fill="#4a3426"/>${[...Array(32)].map((_,i)=>`<path d="M${112+i*6} 290V386" stroke="#6b4a33" stroke-width="2"/>`).join('')}<rect x="110" y="264" width="190" height="14" fill="#2d2a33"/>${n?'<rect x="146" y="300" width="44" height="34" fill="#ffd27a" opacity=".55"/>':''}</g><rect x="124" y="80" width="152" height="300" fill="none" stroke="#5a3a22" stroke-width="8"/><path d="M200 80V380" stroke="#5a3a22" stroke-width="5"/>`;
+ if(has('noren'))o+=`<path d="M128 84H272V156H128Z" fill="#26386b"/><path d="M164 112V156M236 112V156" stroke="#1b2547" stroke-width="3"/><circle cx="200" cy="112" r="15" fill="#fffaf2"/><text x="200" y="118" text-anchor="middle" font-size="16" font-weight="900" fill="#26386b">珈</text>`;
+ o+=hs('menu',`<rect x="12" y="96" width="86" height="118" rx="4" fill="#26302a" stroke="#7a5233" stroke-width="6"/><text x="55" y="122" text-anchor="middle" font-size="13" font-weight="900" fill="#f3eee6">MENU</text>${S.rec.slice(0,7).map((d,i)=>`<path d="M22 ${140+i*10}h${34+((i*13)%20)}" stroke="#f3eee6" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="86" cy="${140+i*10}" r="2.5" fill="#f2c14e"/>`).join('')}`,55,232,t('menuT'));
+ if(has('lantern'))o+=[110,290].map(x=>`<path d="M${x} -40V56" stroke="#333" stroke-width="2"/>${n?`<ellipse cx="${x}" cy="80" rx="28" ry="32" fill="#ffb27a" opacity=".35"/>`:''}<ellipse cx="${x}" cy="80" rx="15" ry="22" fill="#e2442f"/><rect x="${x-9}" y="56" width="18" height="5" fill="#222"/><rect x="${x-9}" y="99" width="18" height="5" fill="#222"/><path d="M${x-14} 72h28M${x-14} 88h28" stroke="#b8361f" stroke-width="1.5"/>`).join('');
+ let sh=`<rect x="300" y="250" width="120" height="8" fill="#6b4226"/><rect x="304" y="236" width="14" height="14" rx="3" fill="#fffaf2"/>`+(has('record')?`<rect x="324" y="228" width="66" height="22" rx="3" fill="#7a4a2a"/><ellipse cx="352" cy="228" rx="22" ry="5" fill="#1d1d1d"/><circle cx="352" cy="228" r="3" fill="#e2442f"/><text x="378" y="216" font-size="16" fill="#2a2220">♪</text>`:`<rect x="324" y="236" width="14" height="14" rx="3" fill="#2f4a8a"/><rect x="344" y="236" width="14" height="14" rx="3" fill="#e2442f"/>`);
+ if(S.f.paint)sh+=`<rect x="304" y="120" width="84" height="64" fill="#fffaf2" stroke="#5a3a22" stroke-width="5"/><rect x="310" y="126" width="72" height="52" fill="#9cc8ea"/><path d="M310 166q36-14 72 0v12h-72z" fill="#7f9e6a"/>${pagoda(350,176,.45,'#3a3f5a')}`;
+ o+=mode==='serve'?sh:hs('decor',sh+`<rect x="300" y="110" width="100" height="150" fill="transparent"/>`,350,212,t('a_decor'));
+ o+=`<rect x="10" y="300" width="88" height="96" rx="8" fill="#b9bfc8"/><rect x="10" y="292" width="88" height="14" rx="4" fill="#4a4d55"/><rect x="18" y="314" width="72" height="20" rx="4" fill="#8e95a0"/><circle cx="36" cy="324" r="5" fill="#e2442f"/><circle cx="72" cy="324" r="5" fill="#f2c14e"/><rect x="24" y="346" width="20" height="8" rx="2" fill="#333"/><rect x="62" y="346" width="20" height="8" rx="2" fill="#333"/><rect x="27" y="372" width="14" height="20" rx="2" fill="#fffaf2"/>`;
+ if(c){const md=R?(R.res==='wrong'?'s':R.res==='sorry'?'n':'h'):'n';o+=`<g class="${SV.anim?'enter':SV.leave?'leave':''}">${big(200,262,1.25,person(0,0,c.lk,md))}</g>`}
+ else o+=hs('open',`<rect x="140" y="246" width="120" height="100" fill="transparent"/><path d="M178 296l22-18 22 18" stroke="#5a3a22" stroke-width="2" fill="none"/><rect x="152" y="296" width="96" height="40" rx="6" fill="#7a4a2a" stroke="#5a3a22" stroke-width="3"/><text x="200" y="322" text-anchor="middle" font-size="14" font-weight="900" fill="#fffaf2">${L===2?'準備中':'CLOSED'}</text>`,200,262,t('a_open'));
+ if(has('vase'))o+=`<path d="M114 352Q108 320 98 300M114 352Q122 326 134 310" stroke="#5a3a22" stroke-width="2.5" fill="none"/>${[[98,302],[104,316],[133,310],[125,324],[110,330],[92,312],[120,306]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="#f5a6bf"/>`).join('')}<rect x="106" y="348" width="16" height="48" rx="6" fill="#2f4a8a"/>`;
+ if(has('cat'))o+=`<path d="M350 390q22-6 18-26" stroke="#e8e2d6" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="326" cy="384" rx="28" ry="16" fill="#f3eee6"/><ellipse cx="338" cy="377" rx="10" ry="7" fill="#c9a27a"/><circle cx="302" cy="372" r="14" fill="#f3eee6"/><path d="M291 365l2-14 9 9zM304 360l9-9 2 14z" fill="#f3eee6"/><path d="M295 372q3 3 6 0M305 372q3 3 6 0" stroke="#333" stroke-width="1.6" fill="none"/><circle cx="303" cy="377" r="1.6" fill="#e58a9a"/>`;
+ if(has('plant'))o+=`<ellipse cx="370" cy="356" rx="7" ry="18" fill="#6f9a4a" transform="rotate(-25 370 356)"/><ellipse cx="386" cy="354" rx="7" ry="18" fill="#7fae55" transform="rotate(22 386 354)"/><ellipse cx="378" cy="348" rx="6" ry="20" fill="#5f8a3e"/><path d="M362 396l3-26h26l3 26z" fill="#c8734a"/>`;
+ return o+counter()+tint()}
+
+function sMarket(){const cols=['#e2442f','#f2c14e','#5fa86a','#4b8fa6'],pr=['#e2442f','#f2c14e','#7fae55','#f5a6bf','#8a5530','#f4f1ea'];
+ let o=BG('#4a2e22')+[...Array(30)].map((_,i)=>`<rect x="${i*40-600}" y="-600" width="40" height="710" fill="${cols[(i+3)%4]}" opacity=".85"/>`).join('')+`<rect x="-600" y="104" width="1600" height="10" fill="#2a1a12"/>`;
+ o+=[40,120,280,360].map(x=>`<path d="M${x} 114v12" stroke="#222" stroke-width="2"/><ellipse cx="${x}" cy="146" rx="13" ry="18" fill="#fffaf2"/><text x="${x}" y="151" text-anchor="middle" font-size="13" fill="#e2442f" font-weight="900">錦</text>`).join('');
+ [[-600,110],[290,1000]].forEach(([a,b])=>{o+=`<rect x="${a}" y="190" width="${b-a}" height="500" fill="#6b4226"/>`;for(let rw=0;rw<7;rw++){const y=214+rw*58;o+=`<rect x="${a}" y="${y+12}" width="${b-a}" height="6" fill="#3a2618"/>`;const x0=a<0?-10:300;for(let k=0;k<6;k++)o+=`<circle cx="${x0+k*21}" cy="${y+3}" r="9" fill="${pr[(rw*2+k+(a<0?0:3))%pr.length]}"/>`}});
+ o+=hs('shop',big(200,300,1.25,person(0,0,XL.ob,'h')+`<path d="M-30 46h60v50h-60z" fill="#fffaf2"/>`),200,214,t('a_shop'));
+ o+=`<rect x="60" y="396" width="280" height="300" fill="#7a4a2a"/><rect x="56" y="390" width="288" height="12" fill="#9a6438"/>`+Object.keys(ING).map((k,i)=>{const x=66+i*34;return`<rect x="${x}" y="368" width="30" height="24" rx="3" fill="#a8744a"/><circle cx="${x+9}" cy="370" r="7" fill="${CC[k]}"/><circle cx="${x+21}" cy="369" r="7" fill="${CC[k]}"/>`}).join('')+[460,530,600].map(y=>`<path d="M60 ${y}H340" stroke="#5a3a22" stroke-width="3"/>`).join('');
+ return o+tint()}
+
+function sBooks(){const bc=['#c9544a','#3d5a99','#e0a33a','#5e8d6a','#8a6fb3','#2d3a5c','#f1e7d6','#7a4a2a'];let sh='';
+ for(let rw=0;rw<6;rw++){const y=rw*72-40;sh+=`<rect x="-600" y="${y+64}" width="1600" height="8" fill="#3a2618"/>`;let x=-120,i=0;while(x<520){const w=10+((rw*7+i*13)%9),h=44+((rw*5+i*11)%18);sh+=`<rect x="${x}" y="${y+64-h}" width="${w-2}" height="${h}" fill="${bc[(rw+i*3)%bc.length]}"/>`;x+=w;i++}}
+ let o=BG('#5a3c28')+hs('read',sh,80,176,t('a_read'));
+ o+=hs('recipes',big(200,300,1.25,person(0,0,XL.ta,'h')),200,214,t('a_recipes'));
+ o+=`<rect x="-600" y="396" width="1600" height="14" fill="#9a6438"/>`+BG('#7a4a2a',410,900)+[[30,0],[318,1]].map(([x,s])=>[0,1,2,3].map(j=>`<rect x="${x+(j%2)*5}" y="${384-j*13}" width="52" height="13" rx="2" fill="${bc[(j+s*3)%bc.length]}"/>`).join('')).join('');
+ return o+tint()}
+
+const SC={home:sHome,cafe:sCafe,market:sMarket,books:sBooks,map:sPhone};
+
+/* ===== world (side view) ===== */
+Object.assign(I,{
+in3:["(Hadi dışarı çıkalım. Kafem Gion'da!)","(Let's head outside. My café is in Gion!)","（さあ外へ。カフェは祇園にある！）"],
+tutW1:["(◀ ▶ ile ya da ekrana dokunarak yürüyebilirim. Kenara gelince yan semte geçiyorum.)","(I can walk with ◀ ▶ or by tapping the screen. At the edge I cross into the next district.)","（◀ ▶か、画面をタップして歩ける。はしまで行くと、となりの地区へ。）"],
+tutW2:["(Parlayan elmaslarda bir şeyler yapabilirim. Uzak yerlere telefondaki haritayla trenle giderim. Kafem Gion'da!)","(Glowing diamonds mean I can do something there. For far places I take the train via the phone map. My café is in Gion!)","（光るひし形のところで何かできる。遠くへはスマホの地図から電車で。カフェは祇園！）"],
+ar_kamo:["Kamo Nehri","Kamo River","鴨川"],ar_teramachi:["Teramachi","Teramachi","寺町"],ar_gion:["Gion","Gion","祇園"],ar_higashiyama:["Higashiyama","Higashiyama","東山"],ar_inari:["Fushimi Inari","Fushimi Inari","伏見稲荷"],ar_arashiyama:["Arashiyama","Arashiyama","嵐山"],
+n_teramachi:["(Teramachi çarşısı! Kapalı sokakta dükkân dükkân dolaşmak ne güzel.)","(Teramachi arcade! I love wandering from shop to shop under the roof.)","（寺町のアーケード！お店をのぞきながら歩くの、楽しい。）"],
+n_gion:["(Gion... Fenerler, ahşap evler. Az önce bir maiko geçti galiba!)","(Gion... lanterns and wooden houses. Was that a maiko just now?)","（祇園…ちょうちんと町家。いま、舞妓さんが通った？）"],
+n_higashiyama:["(Ninenzaka'nın taş yokuşu... ve Yasaka Pagodası tam karşımda!)","(The stone slope of Ninenzaka... and the Yasaka Pagoda right ahead!)","（二年坂の石だたみ…八坂の塔が目の前！）"],
+n_arashiyama:["(Arashiyama! Dağlar, nehir ve rüzgârda hışırdayan bambular.)","(Arashiyama! Mountains, the river, and bamboo rustling in the wind.)","（嵐山！山と川と、風にゆれる竹。）"],
+enterX:["{p} · Gir","Enter {p}","{p}に入る"],a_photo:["Fotoğraf çek","Take a photo","写真をとる"],a_vend:["Otomat (¥130)","Vending machine (¥130)","自販機（130円）"],a_pet:["Kediyi sev","Pet the cat","ねこをなでる"],a_pray:["Dua et","Pray","お参りする"],a_omamori:["Omamori al (¥500)","Buy an omamori (¥500)","お守り（500円）"],
+train:["Trenle gidiyorum...","Taking the train...","電車で移動中…"],
+vendMsg:["(Sıcacık kutu kahve! Enerjim geldi. Bir tane de çantama attım.)","(A warm can of coffee! I feel recharged. I tossed one in my bag too.)","（あったかい缶コーヒー！元気が出た。もう1本かばんに入れておこう。）"],
+pet0:["(Tama mırlıyor... Ne kadar yumuşak!)","(Tama is purring... so soft!)","（タマがゴロゴロ…ふわふわ！）"],pet1:["(Tama ayaklarıma süründü. Beni hatırladı galiba!)","(Tama rubbed against my legs. I think she remembers me!)","（タマが足にすりすり。おぼえてくれたのかな！）"],
+prayMsg:["(İki kez eğil, iki kez el çırp, bir kez eğil... Kafem için dua ettim.)","(Bow twice, clap twice, bow once... I prayed for my café.)","（二礼二拍手一礼…カフェのことをお願いした。）"],
+prayDone:["(Bugün zaten dua ettim.)","(I already prayed today.)","（今日はもうお参りした。）"],
+omaMsg:["(Bir omamori aldım. Belki birinin işine yarar.)","(I bought an omamori. Maybe someone needs it.)","（お守りを買った。だれかの役に立つかも。）"],
+photoNew:["Albüme eklendi: ","Added to album: ","アルバムに追加："],album:["Albüm","Album","アルバム"],tQuests:["İstekler","Requests","お願い"],
+qLocked:["Biriyle biraz daha yakınlaşınca...","Get a little closer to someone...","もう少しなかよくなったら…"],qDone:["Tamamlandı","Done","達成"],qNew:["Yeni istek: ","New request: ","新しいお願い："],qOk:["İstek tamam (+¥1,000): ","Request done (+¥1,000): ","お願い達成（+1000円）："],
+giveIt:["(Getirdiğimi uzattım.)","(I hand over what I brought.)","（持ってきたものをわたした。）"],
+qt_haru:["Haru için omamori","An omamori for Haru","ハルにお守りを"],qh_haru:["Gion'daki Yasaka Tapınağı'ndan bir omamori al.","Buy an omamori at Yasaka Shrine in Gion.","祇園の八坂神社でお守りを買う。"],
+haruQ1:["Gelecek hafta büyük sınavım var... Bana bir omamori getirebilir misin? Yasaka Tapınağı'nda satılıyor.","My big exam is next week... could you get me an omamori? They sell them at Yasaka Shrine.","来週、大事な試験なんだ…お守り、買ってきてくれない？八坂神社にあるよ。"],
+haruQ3:["Gerçekten getirdin! Bununla sınavı kesin geçerim. Teşekkürler!","You really got it! I'll definitely pass with this. Thank you!","本当に？これで絶対合格できる。ありがとう！"],
+qt_fumiko:["Fumiko-san'a Kiyomizu manzarası","Kiyomizu's view for Fumiko-san","ふみ子さんに清水の景色を"],qh_fumiko:["Higashiyama'da Kiyomizu-dera'nın fotoğrafını çek.","Take a photo of Kiyomizu-dera in Higashiyama.","東山で清水寺の写真をとる。"],
+fumikoQ1:["Gençken Kiyomizu'nun terasına çıkardım. Şimdi dizlerim izin vermiyor... Bana bir fotoğraf gösterir misin?","When I was young I'd climb up to Kiyomizu's stage. My knees won't let me now... would you show me a photo?","若いころは清水の舞台に上ったものよ。今はひざがね…写真を見せてくれる？"],
+fumikoQ3:["Ah... hiç değişmemiş. Sanki yine yirmi yaşındayım. Teşekkür ederim, canım.","Oh... it hasn't changed at all. I feel twenty again. Thank you, dear.","まあ…ちっとも変わってない。二十歳にもどったみたい。ありがとうね。"],
+qt_kenji:["Kenji-san'a kutu kahve","A can of coffee for Kenji-san","健二さんに缶コーヒーを"],qh_kenji:["Bir otomattan kutu kahve al.","Buy a can of coffee from a vending machine.","自販機で缶コーヒーを買う。"],
+kenjiQ1:["Çocukken babam otomattan sıcak kutu kahve alırdı... O tadı özledim. Saçma mı?","When I was a kid my dad bought hot canned coffee from vending machines... I miss that taste. Silly, right?","子どものころ、父が自販機であったかい缶コーヒーを買ってくれて…あの味がなつかしい。変かな？"],
+kenjiQ3:["Bu... tam o tat. Teşekkür ederim. Bugün erken çıkıp resim yapacağım.","This... is exactly that taste. Thank you. I'll leave early today and paint.","これ…あの味だ。ありがとう。今日は早く帰って絵をかこう。"],
+qt_mio:["Mio'ya bambu ormanı","The bamboo grove for Mio","みおに竹林を"],qh_mio:["Arashiyama'daki bambu ormanının fotoğrafını çek.","Take a photo of the bamboo grove in Arashiyama.","嵐山の竹林の写真をとる。"],
+mioQ1:["Bir sonraki resmim için Arashiyama'nın bambu ormanı lazım ama hiç vaktim yok! Bir fotoğraf çekebilir misin?","I need Arashiyama's bamboo grove for my next painting but I have zero time! Could you take a photo?","次の絵に嵐山の竹林が必要なのに、時間がない！写真とってきてくれる？"],
+mioQ3:["Vay, bu ışık! Tam aradığım buydu. Resmi bitirince ilk sen göreceksin!","Wow, this light! Exactly what I needed. You'll be the first to see the painting!","わあ、この光！これだよ。絵ができたら一番に見せるね！"],
+ph_kamo:["Kamo deltası","Kamo Delta","鴨川デルタ"],ph_nishiki:["Nishiki girişi","Nishiki entrance","錦市場の入口"],ph_hanami:["Hanamikoji","Hanamikoji","花見小路"],ph_yasaka:["Yasaka Tapınağı","Yasaka Shrine","八坂神社"],ph_pagoda:["Yasaka Pagodası","Yasaka Pagoda","八坂の塔"],ph_kiyomizu:["Kiyomizu-dera","Kiyomizu-dera","清水寺"],ph_inari:["Senbon Torii","Senbon Torii","千本鳥居"],ph_bridge:["Togetsukyo Köprüsü","Togetsukyo Bridge","渡月橋"],ph_bamboo:["Bambu ormanı","Bamboo grove","竹林"],
+g13:["Kyoto albümüne 5 fotoğraf ekle","Add 5 photos to your Kyoto album","京都アルバムに写真を5枚"],g14:["Albümü tamamla (9 fotoğraf)","Complete the album (9 photos)","アルバムを完成させる（9枚）"],g15:["Arashiyama'ya git","Visit Arashiyama","嵐山へ行く"],g16:["Otomattan bir içecek al","Buy a drink from a vending machine","自販機で飲み物を買う"],g17:["Sokak kedisi Tama'yı 3 kez sev","Pet Tama the street cat 3 times","野良猫タマを3回なでる"],g18:["Yasaka Tapınağı'nda dua et","Pray at Yasaka Shrine","八坂神社でお参りする"],g19:["Bir günde 7 müşteriye servis yap","Serve 7 customers in one day","1日に7人に出す"],g20:["Bütün tarifleri öğren","Learn every recipe","レシピを全部覚える"],g21:["4 müdavimin de isteğini yerine getir","Fulfil all four regulars' requests","常連さん4人のお願いをかなえる"],g22:["Bütün semtleri gez","Visit every district","すべての地区をおとずれる"],
+endT:["Tebrikler!","Congratulations!","おめでとう！"],
+endTxt:["Bütün hedefleri tamamladın, {n}! {c} artık Kyoto'nun en sevilen kafesi. Haru, Fumiko-san, Kenji-san ve Mio seni tebrik etmek için kafede toplandı. Kyoto artık senin de evin. Oyun devam ediyor, istediğin kadar oynayabilirsin.","You've completed every goal, {n}! {c} is now Kyoto's favorite café. Haru, Fumiko-san, Kenji-san and Mio gathered at the café to congratulate you. Kyoto is your home now. The game goes on, so keep playing as long as you like.","全部の目標を達成したね、{n}！{c}は京都でいちばん愛されるカフェに。ハル、ふみ子さん、健二さん、みおがお祝いに集まってくれた。京都はもうあなたの町。ゲームはまだまだつづくよ。"]
+});
+I.n_kamo=I.n_river;I.n_inari=I.n_shrine;
+W.splice(W.findIndex(w=>w[0]==='tanjoubi'),1,['omedetou','おめでとう','omedetō','Tebrikler','Congratulations']);
+[['shashin','写真','shashin','Fotoğraf','Photo'],['jihanki','自動販売機','jidō hanbaiki','Otomat','Vending machine'],['take','竹','take','Bambu','Bamboo'],['hashi','橋','hashi','Köprü','Bridge'],['tera','寺','tera','Budist tapınağı','Buddhist temple'],['omamori','お守り','omamori','Uğur muskası','Good-luck charm'],['omairi','お参り','omairi','Tapınakta dua etmek','Praying at a shrine'],['densha','電車','densha','Tren','Train'],['keshiki','景色','keshiki','Manzara','Scenery'],['maiko','舞妓','maiko','Çırak geyşa','Apprentice geisha'],['tou','塔','tō','Kule, pagoda','Tower, pagoda'],['ichiba','市場','ichiba','Pazar','Market']].forEach(w=>W.push(w));
+W.forEach(w=>WD[w[0]]=w);
+
+const GY=540,SPD=170,R1=i=>{const x=Math.sin(i*99.13+7.7)*43758.5453;return x-Math.floor(x)};
+const isOut=k=>!!AREAS[k],curA=()=>isOut(S.sc)?S.sc:S.sc==='map'?(isOut(S.from)?S.from:S.area):S.area,phase=()=>night()?2:S.time>=16*60?1:0;
+let K={l:0,r:0},TG=null,HD=1,WALK=-1,ACC=0,PH=-1,NP=null,LT=0;
+const GR=c=>`<rect x="-900" y="${GY}" width="5200" height="900" fill="${c}"/>`;
+const pav=()=>[...Array(70)].map((_,i)=>`<path d="M${i*70-900} ${GY}v120" stroke="#0000000f" stroke-width="2"/>`).join('')+`<path d="M-900 ${GY+40}H4300" stroke="#0000000f" stroke-width="2"/>`;
+function mtn(W,y,a,c,s){let d=`M-900 ${y}`;for(let x=-900;x<W+1400;x+=150)d+=` Q${x+75} ${y-a*(.4+R1(s+x)*.9)} ${x+150} ${y-a*.15*R1(s+x+3)}`;return`<path d="${d}V1400H-900Z" fill="${c}"/>`}
+function roofs(W,y,c,s){let o='';for(let x=-900;x<W+1400;x+=46){const q=14+R1(x*s)*22;o+=`<path d="M${x-4} ${y-q+6}L${x+20} ${y-q-8}L${x+44} ${y-q+6}Z" fill="${c}"/><rect x="${x}" y="${y-q+5}" width="40" height="${q+200}" fill="${c}"/>`;if(night()&&R1(x+s)>.6)o+=`<rect x="${x+14}" y="${y-q+14}" width="8" height="6" fill="#ffd27a"/>`}return o}
+const tree=(x,y,s,c,c2)=>`<rect x="${x-5*s}" y="${y-50*s}" width="${10*s}" height="${50*s}" fill="#5a3a26"/><circle cx="${x}" cy="${y-74*s}" r="${34*s}" fill="${c}"/><circle cx="${x-26*s}" cy="${y-56*s}" r="${24*s}" fill="${c2||c}"/><circle cx="${x+26*s}" cy="${y-58*s}" r="${26*s}" fill="${c2||c}"/>`;
+const lan=(x,y,c='#e2442f',s=1)=>`${night()?`<circle cx="${x}" cy="${y}" r="${30*s}" fill="#ffb27a" opacity=".35"/>`:''}<ellipse cx="${x}" cy="${y}" rx="${12*s}" ry="${17*s}" fill="${c}"/><rect x="${x-7*s}" y="${y-19*s}" width="${14*s}" height="${4*s}" fill="#222"/><rect x="${x-7*s}" y="${y+15*s}" width="${14*s}" height="${4*s}" fill="#222"/>`;
+const post=(x,tx)=>`<rect x="${x-3}" y="${GY-90}" width="6" height="90" fill="#5a3a26"/><rect x="${x-46}" y="${GY-98}" width="92" height="26" rx="4" fill="#fffaf2" stroke="#5a3a26" stroke-width="2"/><text x="${x}" y="${GY-80}" text-anchor="middle" font-size="13" font-weight="900" fill="#1d2236">${tx}</text>`;
+const tufts=W=>{let o='';for(let x=-900;x<W+1400;x+=170)o+=`<path d="M${x} 642q4-28 10 0q5-22 10 0q6-32 12 0z" fill="#5f8a3e"/>`;return o};
+function machiya(x,w,o={}){const h=o.h||210,y=GY-h,n=night(),c=o.c||'#5a3a26';let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/><path d="M${x-10} ${y+8}H${x+w+10}L${x+w} ${y-12}H${x}Z" fill="#2d2a33"/><rect x="${x+12}" y="${y+26}" width="${w-24}" height="38" fill="#e9dcc2"/>`;
+ for(let i=x+16;i<x+w-12;i+=7)s+=`<path d="M${i} ${y+26}v38" stroke="${c}" stroke-width="3"/>`;
+ s+=`<path d="M${x-12} ${y+92}H${x+w+12}L${x+w+2} ${y+74}H${x-2}Z" fill="#2d2a33"/><rect x="${x+8}" y="${y+100}" width="${w-16}" height="${h-100}" fill="${n?'#ffcf7a':'#3a2618'}" ${n?'opacity=".6"':''}/>`;
+ for(let i=x+12;i<x+w-8;i+=6)s+=`<path d="M${i} ${y+100}V${GY}" stroke="#6b4a33" stroke-width="2.5"/>`;
+ if(o.nr){const d=x+w/2;s+=`<rect x="${d-30}" y="${y+100}" width="60" height="${h-100}" fill="${n?'#ffe1a0':'#1d1410'}"/><path d="M${d-34} ${y+100}h68v46h-68z" fill="${o.nr}"/><path d="M${d-11} ${y+114}v32M${d+11} ${y+114}v32" stroke="#0004" stroke-width="2"/>${o.mk?`<text x="${d}" y="${y+132}" text-anchor="middle" font-size="16" font-weight="900" fill="#fffaf2">${o.mk}</text>`:''}`}
+ if(o.sg)s+=`<rect x="${x+w/2-46}" y="${y+66}" width="92" height="22" rx="3" fill="#2a1a12" stroke="#c9a06a"/><text x="${x+w/2}" y="${y+82}" text-anchor="middle" font-size="12" font-weight="900" fill="#f3e3c2">${o.sg}</text>`;
+ if(o.inu)s+=`<path d="M${x+6} ${GY}Q${x+10} ${GY-32} ${x+36} ${GY-34}H${x+w-36}Q${x+w-10} ${GY-32} ${x+w-6} ${GY}Z" fill="#8a6a42"/>`;
+ if(o.lt)s+=lan(x+16,y+116,o.lt,.85);
+ return s}
+function shop(x,w,c,sg,bk){const n=night(),y=GY-260;let s=`<rect x="${x}" y="${y}" width="${w}" height="260" fill="${c}"/><rect x="${x+10}" y="${y+14}" width="${w-20}" height="34" rx="3" fill="#fffaf2"/><text x="${x+w/2}" y="${y+38}" text-anchor="middle" font-size="16" font-weight="900" fill="${c}">${sg}</text><rect x="${x+14}" y="${y+64}" width="${w*.5}" height="150" fill="${n?'#ffe9b0':'#f6ecd6'}"/><rect x="${x+w*.5+26}" y="${y+64}" width="${w*.5-40}" height="196" fill="${n?'#ffcf7a':'#3a2a22'}"/>`;
+ s+=bk?[0,1,2,3].map(r=>[...Array(7)].map((_,i)=>`<rect x="${x+20+i*15}" y="${y+76+r*34}" width="11" height="26" fill="${['#c9544a','#3d5a99','#e0a33a','#5e8d6a'][(i+r)%4]}"/>`).join('')).join(''):[0,1,2].map(i=>`<circle cx="${x+34+i*30}" cy="${y+150}" r="12" fill="${['#e2442f','#f2c14e','#7fae55'][i]}"/>`).join('');
+ return s+`<path d="M${x-4} ${y+58}H${x+w+4}L${x+w-6} ${y+48}H${x+6}Z" fill="#2d2a33"/>`}
+function vend(x){const n=night();return`${n?`<rect x="${x-34}" y="${GY-132}" width="68" height="136" fill="#cfe9ff" opacity=".25"/>`:''}<rect x="${x-26}" y="${GY-124}" width="52" height="124" rx="4" fill="#f4f6f9" stroke="#8a96a6" stroke-width="3"/><rect x="${x-20}" y="${GY-116}" width="40" height="52" fill="${n?'#dff3ff':'#c9d6e3'}"/>`+[0,1].map(r=>[0,1,2].map(i=>`<rect x="${x-17+i*12}" y="${GY-110+r*24}" width="9" height="18" rx="2" fill="${['#e2442f','#3d5a99','#e0a33a','#5e8d6a','#8a5530','#f5a6bf'][r*3+i]}"/>`).join('')).join('')+`<rect x="${x-20}" y="${GY-56}" width="40" height="8" fill="#1b2547"/><rect x="${x-16}" y="${GY-30}" width="32" height="14" rx="2" fill="#2a2f38"/>`}
+function gate(x,w,b,h){const c='#d8432a',n=night();return`<rect x="${x-w/2}" y="${b-h*.42}" width="${w}" height="${h*.42}" fill="#f3eee6"/>`+[-.42,-.14,.14,.42].map(f=>`<rect x="${x+f*w-6}" y="${b-h*.42}" width="12" height="${h*.42}" fill="${c}"/>`).join('')+`<rect x="${x-w*.12}" y="${b-h*.34}" width="${w*.24}" height="${h*.34}" fill="${n?'#ffcf7a':'#2a1a12'}"/><path d="M${x-w*.62} ${b-h*.4}H${x+w*.62}L${x+w*.5} ${b-h*.52}H${x-w*.5}Z" fill="#2d2a33"/><rect x="${x-w*.38}" y="${b-h*.74}" width="${w*.76}" height="${h*.22}" fill="${c}"/><rect x="${x-w*.3}" y="${b-h*.7}" width="${w*.6}" height="${h*.12}" fill="#f3eee6"/><path d="M${x-w*.6} ${b-h*.72}Q${x} ${b-h*.78} ${x+w*.6} ${b-h*.72}L${x+w*.42} ${b-h}H${x-w*.42}Z" fill="#2d2a33"/>`}
+function minamiza(x){return`<rect x="${x+10}" y="${GY-250}" width="420" height="250" fill="#efe6d8"/><path d="M${x-14} ${GY-244}H${x+454}L${x+420} ${GY-290}H${x+20}Z" fill="#2d2a33"/><path d="M${x+170} ${GY-286}Q${x+220} ${GY-340} ${x+270} ${GY-286}Z" fill="#2d2a33"/><rect x="${x+60}" y="${GY-330}" width="320" height="44" fill="#efe6d8"/><path d="M${x+40} ${GY-326}H${x+400}L${x+370} ${GY-356}H${x+70}Z" fill="#2d2a33"/>`+[...'歌舞伎顔見世興'].map((ch,i)=>`<rect x="${x+30+i*56}" y="${GY-232}" width="48" height="34" fill="#fffaf2" stroke="#2d2a33" stroke-width="2"/><text x="${x+54+i*56}" y="${GY-209}" text-anchor="middle" font-size="15" font-weight="900" fill="#2d2a33">${ch}</text>`).join('')+`<rect x="${x+180}" y="${GY-184}" width="80" height="34" fill="#c63a24"/><text x="${x+220}" y="${GY-160}" text-anchor="middle" font-size="18" font-weight="900" fill="#fffaf2">南座</text><rect x="${x+150}" y="${GY-130}" width="140" height="130" fill="${night()?'#ffcf7a':'#3a2418'}"/>`+[x+60,x+110,x+330,x+380].map(l=>lan(l,GY-120)).join('')}
+function nishiki(x){const n=night();let s=`<rect x="${x}" y="${GY-250}" width="360" height="250" fill="${n?'#3a2418':'#2a1a12'}"/>`+[...Array(6)].map((_,i)=>`<rect x="${x+20+i*56}" y="${GY-170}" width="40" height="100" fill="${['#e2442f','#f2c14e','#7fae55','#f5a6bf','#e0a33a','#9cc8ea'][i]}" opacity="${n?.9:.75}"/><circle cx="${x+40+i*56}" cy="${GY-56}" r="9" fill="#f4ead8"/>`).join('');
+ return s+`<rect x="${x-10}" y="${GY-262}" width="380" height="64" fill="#e2442f"/>`+['#f2c14e','#5fa86a','#4b8fa6'].map((c,i)=>`<rect x="${x-10}" y="${GY-208+i*6}" width="380" height="6" fill="${c}"/>`).join('')+`<text x="${x+180}" y="${GY-217}" text-anchor="middle" font-size="36" font-weight="900" fill="#fffaf2">錦市場</text>`+[30,110,250,330].map(d=>lan(x+d,GY-172,'#fffaf2',.9)).join('')}
+const cat=x=>`<rect x="${x-26}" y="${GY-20}" width="52" height="20" rx="4" fill="#8d8a84"/><path class="tail" d="M${x+14} ${GY-24}q18-4 14-26" stroke="#f3eee6" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="${x+2}" cy="${GY-34}" rx="17" ry="14" fill="#f3eee6"/><ellipse cx="${x+8}" cy="${GY-38}" rx="8" ry="6" fill="#e0a36a"/><circle cx="${x-12}" cy="${GY-50}" r="11" fill="#f3eee6"/><path d="M${x-21} ${GY-56}l1-12 8 7zM${x-9} ${GY-60}l7-8 2 12z" fill="#f3eee6"/><path d="M${x-18} ${GY-50}q3 3 6 0" stroke="#333" stroke-width="1.6" fill="none"/><circle cx="${x-20}" cy="${GY-46}" r="1.5" fill="#e58a9a"/>`;
+const fox=x=>`<rect x="${x-24}" y="${GY-50}" width="48" height="50" fill="#8d8a84"/><path d="M${x-12} ${GY-50}q-6-30 6-44l-4-18 11 11q6-2 12 0l11-11-4 18q12 14 6 44z" fill="#ecebe6"/><path d="M${x-10} ${GY-84}h32l-16 14z" fill="#e2442f"/>`;
+function kiyomizu(x){const c='#7a5233',n=night();let s='';for(let i=0;i<=14;i++)s+=`<rect x="${x+i*30}" y="${GY-170}" width="7" height="170" fill="${c}"/>`;for(let j=0;j<4;j++)s+=`<rect x="${x}" y="${GY-160+j*42}" width="427" height="6" fill="${c}"/>`;
+ s+=`<rect x="${x-10}" y="${GY-184}" width="447" height="16" fill="#a06d40"/><rect x="${x-10}" y="${GY-206}" width="447" height="4" fill="#a06d40"/>`+[...Array(16)].map((_,i)=>`<rect x="${x-8+i*29}" y="${GY-206}" width="3" height="22" fill="#a06d40"/>`).join('');
+ return s+[...Array(8)].map((_,i)=>`<rect x="${x+20+i*56}" y="${GY-270}" width="10" height="86" fill="#8a5a3b"/>`).join('')+`<rect x="${x+30}" y="${GY-262}" width="380" height="60" fill="${n?'#ffcf7a':'#3a2618'}" opacity=".7"/><path d="M${x-40} ${GY-266}H${x+470}L${x+380} ${GY-350}H${x+50}Z" fill="#5a4a42"/><path d="M${x+50} ${GY-350}H${x+380}L${x+330} ${GY-372}H${x+100}Z" fill="#4a3a33"/>`}
+function hero(lk,o={}){const{sk,hr,tp}=lk,st=lk.st;let s=`<ellipse cx="0" cy="2" rx="22" ry="5" fill="#0003"/>`;
+ const leg=(c,cl)=>`<g class="lg ${cl}"><rect x="-5" y="-48" width="10" height="46" rx="4" fill="${o.k?tp:c}"/><rect x="-6" y="-6" width="16" height="7" rx="3" fill="#3a2a22"/></g>`;
+ s+=leg('#3a3640','b')+leg('#2d2a33','a')+`<g class="am b"><rect x="-4" y="-94" width="9" height="40" rx="4" fill="${tp}" opacity=".8"/></g>`;
+ if(st==2)s+=`<path d="M-21 -128Q-27 -96 -12 -82L6 -96Z" fill="${hr}"/>`;
+ if(st==1)s+=`<path d="M-21 -128Q-24 -108 -15 -102L4 -110Z" fill="${hr}"/>`;
+ s+=o.k?`<path d="M-15 -98H15L18 -2H-18Z" fill="${tp}"/><rect x="-16" y="-76" width="32" height="11" fill="#f2c14e"/>`:`<path d="M-14 -98Q0 -102 14 -98L22 -42H-22Z" fill="${tp}"/>`;
+ s+=`<rect x="-4" y="-106" width="9" height="10" fill="${sk}"/><circle cx="2" cy="-124" r="20" fill="${sk}"/><path d="M-19 -120Q-20 -148 4 -146Q24 -144 23 -126Q14 -136 2 -134Q-8 -128 -19 -120Z" fill="${hr}"/>`;
+ if(st==3)s+=`<circle cx="-14" cy="-140" r="10" fill="${hr}"/>`;
+ if(o.orn)s+=`<circle cx="-8" cy="-150" r="5" fill="#e2442f"/><circle cx="0" cy="-152" r="4" fill="#f5a6bf"/>`;
+ s+=`<circle cx="13" cy="-123" r="2.6" fill="#2a2220"/><circle cx="11" cy="-114" r="4.5" fill="#f29c9c" opacity=".55"/><path d="M15 -112q3 2 6 0" stroke="#2a2220" stroke-width="1.6" fill="none"/>`;
+ if(!o.nb)s+=`<path d="M-8 -94q-14 22 -10 44" stroke="#7a5233" stroke-width="2" fill="none"/><rect x="-26" y="-54" width="18" height="20" rx="3" fill="#f4ead8" stroke="#7a5233"/>`;
+ return s+`<g class="am a"><rect x="-4" y="-94" width="9" height="40" rx="4" fill="${tp}"/><circle cx=".5" cy="-54" r="5" fill="${sk}"/></g>`}
+const walker=(x,d,dur,lk,o)=>`<g class="amb" style="--d:${d}px;--t:${dur}s;animation-delay:-${x%17}s"><g transform="translate(${x} ${GY})"><g class="walk">${hero(lk,o)}</g></g></g>`;
+
+const AREAS={
+kamo:{W:1500,R:'teramachi',sp:150,jp:'鴨川・出町柳',P:[{x:150,a:'enter',v:'home'},{x:740,a:'hop'},{x:1000,a:'rest'},{x:1300,a:'photo',v:'kamo'}],
+ amb:()=>walker(500,800,40,{sk:'#e2b08a',hr:'#1c1c24',tp:'#4b8fa6',st:0},{}),
+ draw(){const n=night(),wt=n?'#2b4a7a':'#6fa8c9',gr=n?'#2f4a3a':'#8fb36a';
+  const far=mtn(700,330,95,n?'#1c2244':'#6f8f7a',1)+`<text x="380" y="300" font-size="42" font-weight="900" fill="${n?'#2a3360':'#e8dcc2'}" opacity=".85" text-anchor="middle">大</text>`;
+  const mid=roofs(1200,440,n?'#141933':'#7b86a0',2)+[...Array(16)].map((_,i)=>tree(i*120-500,448,.7,n?'#1d3326':'#6f9a4a','#5f8a3e')).join('');
+  let near=`<rect x="300" y="428" width="3000" height="22" fill="${gr}"/><rect x="300" y="448" width="3000" height="84" fill="${wt}"/>`+[[420,470],[600,510],[980,476],[1240,506],[1420,470]].map(([x,y])=>`<path d="M${x} ${y}q12-6 24 0t24 0" stroke="#fff" stroke-width="2" fill="none" opacity=".45"/>`).join('')+`<rect x="-900" y="528" width="5200" height="14" fill="${gr}"/>`+GR('#d8c39a');
+  near+=machiya(-300,300,{h:220,c:'#6b4a33'})+machiya(20,260,{h:236,c:'#7a5a3a',nr:S.look.tp,mk:'家'});
+  near+=[[660,498],[720,486],[780,498],[840,486]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="22" ry="9" fill="#9a958c"/><ellipse cx="${x+22}" cy="${y-1}" rx="6" ry="4" fill="#9a958c"/><path d="M${x-11} ${y-3}h22" stroke="#7d786f" stroke-width="2"/>`).join('');
+  near+=tree(470,534,1.5,'#f4b6c8','#e992ad')+tree(1170,534,1.4,'#f4b6c8','#e992ad')+`<path d="M955 548h90l6 16h-102z" fill="#e2442f"/><path d="M970 548l-4 16M1000 548v16M1030 548l4 16" stroke="#fffaf2" stroke-width="3" opacity=".7"/>`+post(1450,'寺町 →');
+  return{far,mid,near,fg:tufts(1900)}}},
+teramachi:{W:1800,L:'kamo',R:'gion',sp:60,jp:'寺町・錦',P:[{x:200,a:'enter',v:'books'},{x:540,a:'vend'},{x:680,a:'photo',v:'nishiki'},{x:790,a:'enter',v:'market'}],
+ amb:()=>walker(900,700,36,{sk:'#f6d2b8',hr:'#a0522d',tp:'#e0a33a',st:2},{})+walker(100,600,30,{sk:'#c98e66',hr:'#1c1c24',tp:'#5e8d6a',st:0},{}),
+ draw(){const n=night();let far='';for(let x=-900;x<1800;x+=70){const h=120+R1(x)*170;far+=`<rect x="${x}" y="${470-h}" width="62" height="${h+60}" fill="${n?'#1a2042':'#9aa3b8'}"/>`;if(n)for(let y=480-h;y<450;y+=22)if(R1(x+y)>.5)far+=`<rect x="${x+10}" y="${y}" width="8" height="8" fill="#ffd27a" opacity=".8"/>`}
+  const mid=roofs(1400,470,n?'#141933':'#7b86a0',3);
+  let near=GR('#bdb3a4')+pav()+shop(0,250,'#6b4226','古本 田中書店',1)+shop(260,200,'#3d5a99','文房具')+`<rect x="470" y="${GY-260}" width="120" height="260" fill="#8a8f99"/>`+vend(512)+vend(568)+nishiki(600)+shop(980,200,'#2f6a4a','お茶 宇治園')+shop(1190,180,'#c9544a','鯛焼')+shop(1380,230,'#8a6fb3','着物')+shop(1620,180,'#e0a33a','雑貨');
+  near+=`<rect x="-900" y="206" width="5200" height="40" fill="#4a5470"/>`+[...Array(70)].map((_,i)=>`<rect x="${i*60-894}" y="212" width="48" height="16" fill="#cfe3ee" opacity=".5"/>`).join('')+[...Array(14)].map((_,i)=>`<rect x="${i*220-400}" y="246" width="10" height="294" fill="#8e95a0"/>`).join('')+`<rect x="90" y="222" width="110" height="22" fill="#e2442f"/><text x="145" y="239" font-size="15" font-weight="900" fill="#fffaf2" text-anchor="middle">寺町京極</text>`+post(40,'← 鴨川')+post(1760,'祇園 →');
+  let fg='';for(let x=-900,i=0;x<3700;x+=260,i++)fg+=`<rect x="${x}" y="248" width="26" height="96" fill="${['#e2442f','#2f4a8a','#5e8d6a','#e0a33a'][i%4]}"/><text x="${x+13}" y="276" font-size="15" fill="#fff" text-anchor="middle" font-weight="900">祭</text>`;
+  return{far,mid,near,fg}}},
+gion:{W:2100,L:'teramachi',R:'higashiyama',sp:1280,jp:'祇園',P:[{x:960,a:'photo',v:'hanami'},{x:1280,a:'enter',v:'cafe'},{x:1760,a:'photo',v:'yasaka'},{x:1880,a:'pray'},{x:1995,a:'omamori'}],
+ amb:()=>walker(860,620,30,{sk:'#fbf4ee',hr:'#111',tp:'#d8456b',st:3},{k:1,orn:1,nb:1})+walker(300,700,40,{sk:'#e2b08a',hr:'#3b2a20',tp:'#3d5a99',st:0},{}),
+ draw(){const n=night();const far=mtn(900,360,120,n?'#18203f':'#4f6e5a',3),mid=roofs(1500,450,n?'#141933':'#6d7790',4);
+  let near=GR('#a8a29a')+pav()+`<rect x="-900" y="460" width="1220" height="80" fill="${n?'#2b4a7a':'#6fa8c9'}"/>`+[...Array(32)].map((_,i)=>`<rect x="${i*38-900}" y="498" width="8" height="42" fill="#cfc6b8"/>`).join('')+`<rect x="-900" y="492" width="1220" height="9" fill="#cfc6b8"/>`+[40,240].map(x=>`<rect x="${x-3}" y="380" width="6" height="160" fill="#4a4d55"/><ellipse cx="${x}" cy="376" rx="12" ry="16" fill="${n?'#ffe9a8':'#f4ead8'}"/>`).join('');
+  near+=minamiza(360)+machiya(830,170,{c:'#7a2a20',lt:'#fffaf2',inu:1})+machiya(1004,170,{c:'#5a3a26',lt:'#fffaf2',inu:1,nr:'#2f4a8a',mk:'茶'})+machiya(1178,204,{c:'#5a3a26',nr:'#e2442f',mk:'珈',sg:esc(S.cafe),lt:'#e2442f',h:228})+machiya(1386,170,{c:'#7a2a20',lt:'#fffaf2',inu:1});
+  near+=`<rect x="1590" y="${GY-36}" width="560" height="36" fill="#b8b0a4"/><rect x="1610" y="${GY-24}" width="520" height="24" fill="#cfc6b8"/>`+gate(1840,250,GY-36,250)+`<rect x="1960" y="${GY-110}" width="70" height="74" fill="#f4ead8" stroke="#c63a24" stroke-width="3"/><path d="M1950 ${GY-110}h90l-12-16h-66z" fill="#2d2a33"/>`+[0,1,2].map(i=>`<rect x="${1968+i*20}" y="${GY-94}" width="12" height="18" rx="2" fill="${['#e2442f','#2f4a8a','#e0a33a'][i]}"/>`).join('')+post(40,'← 寺町')+post(2075,'東山 →');
+  let fg='';for(let x=-900;x<4100;x+=80)fg+=`<path d="M${x} 150q40 14 80 0" stroke="#3a3a3a" stroke-width="1.5" fill="none"/>`+lan(x+40,172,'#fffaf2',.7);
+  return{far,mid,near,fg}}},
+higashiyama:{W:2100,L:'gion',sp:80,jp:'東山・二年坂',P:[{x:640,a:'photo',v:'pagoda'},{x:1000,a:'vend'},{x:1220,a:'pet'},{x:1880,a:'photo',v:'kiyomizu'}],
+ amb:()=>walker(200,900,44,{sk:'#f1c9a5',hr:'#c9a06a',tp:'#8a6fb3',st:2},{})+walker(1300,450,30,{sk:'#fbf4ee',hr:'#111',tp:'#e0a33a',st:3},{k:1,orn:1,nb:1}),
+ draw(){const n=night();const far=mtn(900,380,140,n?'#18203f':'#3f6a4a',5),mid=roofs(1500,480,n?'#141933':'#6d7790',6)+pagoda(470,470,2.4,n?'#141933':'#4a3f4f');
+  let near=GR('#a39d92')+[...Array(60)].map((_,i)=>`<rect x="${i*70-900}" y="${GY+6+(i%2)*30}" width="64" height="26" rx="3" fill="#0000000d"/>`).join('');
+  near+=machiya(-200,190,{c:'#5a3a26',sg:'七味'})+machiya(10,200,{c:'#6b4a33',nr:'#3d5a99',mk:'茶'})+machiya(230,190,{c:'#5a3a26',lt:'#e2442f',sg:'清水焼'})+`<rect x="430" y="${GY-60}" width="420" height="60" fill="#8d8a84"/><rect x="430" y="${GY-66}" width="420" height="10" fill="#6d6a64"/><rect x="950" y="${GY-140}" width="90" height="140" fill="#8d8a84"/>`+vend(1000)+machiya(1050,200,{c:'#5a3a26',nr:'#5e8d6a',mk:'菓'})+cat(1220)+machiya(1260,180,{c:'#6b4a33',lt:'#fffaf2'})+gate(1550,200,GY,240)+kiyomizu(1680)+post(40,'← 祇園');
+  let fg='';for(let x=-900;x<4100;x+=420)fg+=`<path d="M${x} 60q60 30 130 20" stroke="#5a3a26" stroke-width="6" fill="none"/>`+[...Array(7)].map((_,i)=>`<circle cx="${x+20+i*18}" cy="${70+(i%3)*10}" r="9" fill="${['#d8432a','#e0a33a','#c63a24'][i%3]}"/>`).join('');
+  return{far,mid,near,fg}}},
+inari:{W:1700,sp:120,jp:'伏見稲荷大社',P:[{x:660,a:'omikuji'},{x:1150,a:'photo',v:'inari'},{x:1630,a:'rest'}],
+ amb:()=>walker(150,500,34,{sk:'#f6d2b8',hr:'#2b1d16',tp:'#5e8d6a',st:1},{}),
+ draw(){const n=night();const far=mtn(800,400,170,n?'#0f1a16':'#2c4a34',7);let mid='';for(let x=-900;x<1400;x+=60)mid+=tree(x,480+R1(x)*20,1+R1(x+5)*.5,n?'#0b1411':'#1f3a28','#264a32');
+  let near=GR('#cdbb98')+`<rect x="-40" y="${GY-110}" width="8" height="110" fill="#5a3a26"/><rect x="90" y="${GY-110}" width="8" height="110" fill="#5a3a26"/><rect x="-50" y="${GY-130}" width="160" height="40" rx="4" fill="#fffaf2" stroke="#2f4a8a" stroke-width="3"/><text x="30" y="${GY-104}" text-anchor="middle" font-size="16" font-weight="900" fill="#2f4a8a">稲荷 INARI</text>`+gate(380,220,GY,270)+fox(540)+`<rect x="636" y="${GY-70}" width="50" height="70" fill="#8a5a3b"/><path d="M630 ${GY-110}h62v40h-62z" fill="#c63a24"/><text x="661" y="${GY-84}" text-anchor="middle" font-size="12" fill="#fffaf2" font-weight="900">みくじ</text>`;
+  near+=`<rect x="760" y="300" width="820" height="240" fill="#2a120c" opacity=".55"/><rect x="756" y="290" width="828" height="14" fill="#2a2220"/><rect x="756" y="316" width="828" height="8" fill="#c63a24"/>`+[...Array(26)].map((_,i)=>`<rect x="${760+i*32}" y="302" width="14" height="238" fill="${i%2?'#d8432a':'#c63a24'}"/>`).join('')+`<rect x="1590" y="${GY-36}" width="90" height="10" rx="3" fill="#7a4a2a"/><rect x="1598" y="${GY-26}" width="8" height="26" fill="#5a3a26"/><rect x="1664" y="${GY-26}" width="8" height="26" fill="#5a3a26"/>`;
+  let fg='';for(let x=900;x<1925;x+=110)fg+=`<rect x="${x}" y="240" width="26" height="460" fill="#e2442f"/><rect x="${x-8}" y="230" width="42" height="14" fill="#2a2220"/>`;
+  return{far,mid,near,fg}}},
+arashiyama:{W:1900,sp:100,jp:'嵐山',P:[{x:420,a:'photo',v:'bridge'},{x:720,a:'rest'},{x:1350,a:'photo',v:'bamboo'}],
+ amb:()=>walker(500,700,40,{sk:'#e2b08a',hr:'#5a3a24',tp:'#e0a33a',st:0},{}),
+ draw(){const n=night();let far=mtn(900,410,190,n?'#1c2a30':'#4f7a52',9);for(let x=-900,i=0;x<1300;x+=36,i++)far+=`<circle cx="${x}" cy="${300+R1(x)*90}" r="${10+R1(x+1)*10}" fill="${['#d8743a','#c9544a','#e0a33a','#6f9a4a'][i%4]}" opacity="${n?.3:.75}"/>`;
+  const mid=`<rect x="-900" y="440" width="3000" height="100" fill="${n?'#2b4a7a':'#6fa8c9'}"/><rect x="0" y="424" width="640" height="12" fill="#7a5233"/><rect x="0" y="412" width="640" height="3" fill="#7a5233"/>`+[...Array(23)].map((_,i)=>`<rect x="${i*28}" y="412" width="3" height="12" fill="#7a5233"/><rect x="${i*28+4}" y="436" width="6" height="64" fill="#6b4226"/>`).join('')+[[700,470],[860,486]].map(([x,y])=>`<path d="M${x-30} ${y}h60l-10 12h-40z" fill="#7a4a2a"/><rect x="${x-14}" y="${y-14}" width="24" height="14" fill="#c9a06a"/>`).join('');
+  let near=GR('#cdbb98')+`<rect x="-900" y="508" width="1770" height="34" fill="${n?'#2f4a3a':'#8fb36a'}"/><path d="M-900 508H870" stroke="#9a958c" stroke-width="6"/><rect x="-40" y="${GY-110}" width="8" height="110" fill="#5a3a26"/><rect x="-60" y="${GY-130}" width="120" height="40" rx="4" fill="#fffaf2" stroke="#5e8d6a" stroke-width="3"/><text x="0" y="${GY-104}" text-anchor="middle" font-size="16" font-weight="900" fill="#5e8d6a">嵐山</text><rect x="680" y="${GY-36}" width="90" height="10" rx="3" fill="#7a4a2a"/><rect x="688" y="${GY-26}" width="8" height="26" fill="#5a3a26"/><rect x="754" y="${GY-26}" width="8" height="26" fill="#5a3a26"/>`;
+  for(let x=880,i=0;x<1900;x+=17,i++)near+=`<rect x="${x}" y="-600" width="10" height="${GY+560}" fill="${n?'#1f3a28':['#7fae55','#6f9a4a','#8fbf5f','#5f8a3e'][i%4]}"/>`+[0,1,2,3,4,5,6].map(j=>`<rect x="${x}" y="${-20+j*72+(i*13)%40}" width="10" height="3" fill="#0002"/>`).join('');
+  near+=`<rect x="870" y="${GY-70}" width="1040" height="70" fill="#8a6a42"/>`+[...Array(70)].map((_,i)=>`<path d="M${874+i*15} ${GY-70}l8 70" stroke="#6b4a33" stroke-width="2"/>`).join('');
+  let fg='';for(let x=1050;x<2330;x+=90)fg+=`<rect x="${x}" y="-600" width="20" height="1300" fill="${n?'#16301f':'#5f8a3e'}"/>`;
+  return{far,mid,near,fg}}}
+};
+const PHO=[];Object.entries(AREAS).forEach(([k,A])=>A.P.forEach(p=>{if(p.a==='photo')PHO.push({v:p.v,a:k,x:p.x})}));
+
+function areaSVG(id,cam,sn){const A=AREAS[id],d=A.draw(),q=sn?'':' id=';
+ return defs('',0,GY)+`<rect x="-3000" y="-2000" width="8000" height="4000" fill="url(#sk)"/>${sn?'':twinkle(330,96)}<g${q?q+'"Lf"':''} transform="translate(${-cam*.2} 0)">${d.far}</g><g${q?q+'"Lm"':''} transform="translate(${-cam*.5} 0)">${d.mid}</g><g${q?q+'"Ln"':''} transform="translate(${-cam} 0)">${d.near}${sn?'':(A.amb?A.amb():'')+A.P.map(p=>`<path class="mk" d="M${p.x} ${GY-196}l9 11-9 11-9-11z" fill="${p.a==='photo'&&S.photos.includes(p.v)?'#8fd07a':'#f2c14e'}" stroke="#fff" stroke-width="2"/>`).join('')}</g><g${q?q+'"Lh"':''} transform="translate(200 ${GY}) scale(${sn?1:HD} 1)"><g${q?q+'"hg"':''}>${hero(S.look)}</g></g><g${q?q+'"Lg"':''} transform="translate(${-cam*1.25} 0)">${d.fg||''}</g>${sn?'':tint()}`}
+function snap(id,x){const tm=S.time;S.time=720;let s=areaSVG(id,x-200,1);S.time=tm;const u='g'+id+Math.round(x);return`<svg viewBox="0 200 400 350" preserveAspectRatio="xMidYMid slice">${s.replace('id="sk"',`id="${u}"`).replace(/url\(#sk\)/g,`url(#${u})`)}</svg>`}
+function renderWorld(){$('scene').innerHTML=`<svg viewBox="60 140 280 500" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${pn(S.sc)}">${areaSVG(S.sc,S.px-200)}</svg>`;PH=phase();WALK=-1;NP=undefined;nearP()}
+function place(){const c=S.px-200,T=(id,f)=>{const e=$(id);if(e)e.setAttribute('transform',`translate(${-c*f} 0)`)};T('Lf',.2);T('Lm',.5);T('Ln',1);T('Lg',1.25);const h=$('Lh');if(h)h.setAttribute('transform',`translate(200 ${GY}) scale(${HD} 1)`)}
+function setWalk(w){if(w===WALK)return;WALK=w;const e=$('hg');if(e)e.classList.toggle('walk',w)}
+const poiLab=q=>q.a==='enter'?f(t('enterX'),{p:pn(q.v)}):q.a==='photo'?t('a_photo')+' · '+t('ph_'+q.v):q.a==='omikuji'?t('omiT')+' (¥100)':t('a_'+q.a);
+function nearP(){const A=AREAS[S.sc];if(!A)return;let p=null,bd=46;A.P.forEach((q,i)=>{const d=Math.abs(q.x-S.px);if(d<bd){bd=d;p=i}});if(p===NP)return;NP=p;const b=$('act');if(p==null){b.hidden=true;return}b.hidden=false;b.textContent=poiLab(A.P[p])}
+function loop(ts){const dt=Math.min(.05,(ts-LT)/1000||0);LT=ts;
+ if(S&&isOut(S.sc)&&!DLG&&!MOD&&!busy&&$('cc').hidden&&$('title').hidden){let dir=(K.r?1:0)-(K.l?1:0);if(dir)TG=null;else if(TG!=null){const d=TG-S.px;if(Math.abs(d)<5)TG=null;else dir=Math.sign(d)}
+  if(dir){HD=dir;S.px+=dir*SPD*dt;ACC+=SPD*dt;const A=AREAS[S.sc];
+   if(S.px<12){if(A.L)edge(A.L,AREAS[A.L].W-50);else{S.px=12;TG=null}}else if(S.px>A.W-12){if(A.R)edge(A.R,50);else{S.px=A.W-12;TG=null}}
+   if(ACC>=100&&!busy){ACC-=100;S.time++;hud();if(S.time>=23*60){K.l=K.r=0;TG=null;endDay(true)}else if(phase()!==PH)renderWorld()}
+   place();nearP()}
+  setWalk(!!dir)}else setWalk(false);
+ requestAnimationFrame(loop)}
+function visit(k){S.f['v_'+k]=1}
+function edge(k,x){busy=1;K.l=K.r=0;TG=null;const F=$('fade');F.innerHTML=`<div><p class="dc">${t('ar_'+k)}</p><p style="font-size:22px;opacity:.85">${AREAS[k].jp}</p></div>`;F.classList.add('on');snd([523,659],'triangle');
+ setTimeout(()=>{S.sc=k;S.px=x;visit(k);render();save();checkGoals();setTimeout(()=>{F.classList.remove('on');busy=0;think(t('n_'+k))},550)},450)}
+function enter(v){S.area=S.sc;S.ax=S.px;S.sc=v;K.l=K.r=0;TG=null;snd([660,880],'triangle');render();save();think(t('n_'+v))}
+function tutW(){if(S.tutW)return 0;S.tutW=1;say([{w:'me',x:t('tutW1')},{w:'me',x:t('tutW2')}]);return 1}
+function exitIn(){S.sc=S.area;S.px=S.ax;HD=1;snd([880,660],'triangle');render();save();if(!tutW())think(t('n_'+S.sc))}
+function after2(){checkGoals();save();hud();if(isOut(S.sc)&&phase()!==PH)renderWorld();if(S.time>=23*60&&!busy)endDay(true)}
+function photo(v){const F=$('flash');F.classList.remove('go');void F.offsetWidth;F.classList.add('go');snd([1400,900],'square');
+ const nw=!S.photos.includes(v);if(nw){S.photos.push(v);learn('shashin');learn({bamboo:'take',bridge:'hashi',kiyomizu:'tera',pagoda:'tou',nishiki:'ichiba',inari:'kitsune',hanami:'maiko',kamo:'keshiki',yasaka:'keshiki'}[v])}
+ const x=S.px;S.time+=5;setTimeout(()=>{modal(t('ph_'+v),`<div class="pol">${snap(S.sc,x)}</div><p class="lab" style="text-align:center">${nw?t('photoNew')+t('ph_'+v):t('ph_'+v)}</p>`+okBtn());renderWorld();after2()},380)}
+function doPoi(){const A=AREAS[S.sc];if(!A||NP==null||busy||DLG||MOD)return;const q=A.P[NP];K.l=K.r=0;TG=null;setWalk(false);
+ switch(q.a){
+ case'enter':return enter(q.v);
+ case'photo':return photo(q.v);
+ case'omikuji':return act('omikuji');
+ case'hop':{S.time+=10;learn('kame');snd([700,900,1100],'triangle');const g=$('hg');if(g){g.classList.remove('jump');void g.getBBox();g.classList.add('jump')}say([{w:'me',x:t('hopMsg')}]);break}
+ case'rest':S.time+=60;S.en=Math.min(100,S.en+40);if(S.sc==='kamo'){S.f.rest=1;learn('kawa')}else learn('keshiki');say([{w:'me',x:t('rv'+Math.floor(Math.random()*3))}]);break;
+ case'vend':if(S.yen<130){say([{w:'me',x:t('noMoney')}]);break}S.yen-=130;S.en=Math.min(100,S.en+15);S.bag.can=(S.bag.can||0)+1;S.f.vend=1;learn('jihanki');snd([300,500,700],'square');say([{w:'me',x:t('vendMsg')}]);break;
+ case'pet':S.pet++;learn('neko');pop(200,440,'♥','hr');snd([880,1175]);say([{w:'me',x:t('pet'+(S.pet>1?1:0))}]);break;
+ case'pray':if(S.prayDay===S.day){say([{w:'me',x:t('prayDone')}]);break}S.prayDay=S.day;S.f.pray=1;S.luck=Math.max(S.luck,1.15);learn('omairi');snd([392,392,523],'triangle');say([{w:'me',x:t('prayMsg')}]);break;
+ case'omamori':if(S.yen<500){say([{w:'me',x:t('noMoney')}]);break}S.yen-=500;S.bag.om=(S.bag.om||0)+1;learn('omamori');snd([1319,1568]);say([{w:'me',x:t('omaMsg')}]);break}
+ after2()}
+const QN={haru:()=>S.bag.om>0,fumiko:()=>S.photos.includes('kiyomizu'),kenji:()=>S.bag.can>0,mio:()=>S.photos.includes('bamboo')},QU={haru:()=>S.bag.om--,kenji:()=>S.bag.can--};
+function npcLines(c){const k=c.npc,Q=[{w:k,x:c.talk}];
+ if(S.q[k]===1&&QN[k]()){if(QU[k])QU[k]();S.q[k]=2;S.fr[k]=Math.min(5,S.fr[k]+2);S.yen+=1000;Q.push({w:'me',x:t('giveIt')},{w:k,x:t(k+'Q3')});setTimeout(()=>{toast(t('qOk')+t('qt_'+k));pop(200,200,'♥♥','hr');checkGoals()},80);return Q}
+ if(!S.q[k]&&S.fr[k]>=2){S.q[k]=1;Q.push({w:k,x:t(k+'Q1')});setTimeout(()=>toast(t('qNew')+t('qt_'+k)),80);return Q}
+ Q.push({w:'me',x:t('replyQ'),ch:['enc','lis','qui'].map(o=>({x:t('c_'+o),fn:()=>{if(PREF[k]===o&&S.fr[k]<5){S.fr[k]++;pop(200,200,'♥','hr');snd([880,1175])}}}))});return Q}
+
+/* ===== UI ===== */
+const IC={phone:'<rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="18" r="1.4" fill="#fff"/>',book:'<path d="M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',gear:'<circle cx="12" cy="12" r="3.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',sign:'<path d="M12 3L5 9M12 3l7 6" stroke="#fff" stroke-width="2"/><rect x="3" y="9" width="18" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M7 14.5h10" stroke="#fff" stroke-width="2"/>',door:'<rect x="6" y="3" width="12" height="18" rx="1" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14.5" cy="12" r="1.4" fill="#fff"/>',back:'<path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'};
+const fb=(a,ic,lab)=>`<button data-a="${a}" aria-label="${lab}" title="${lab}"><svg viewBox="0 0 24 24">${IC[ic]}</svg></button>`;
+function hud(){const R=rate(),e=S.en;
+ $('hud').innerHTML=`<div class="pill me"><div class="av"><svg class="rg" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="none" stroke="#ffffff30" stroke-width="4"/><circle cx="23" cy="23" r="21" fill="none" stroke="${e<25?'#ff8a6a':'#8fd07a'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${e*1.32} 200" transform="rotate(-90 23 23)"/></svg><div class="pt">${portrait(S.look,e<25?'n':'h')}</div></div><div><b>${esc(S.name)}</b><small>${f(t('dayF'),{n:S.day})} · ${pn(S.sc==='map'?S.from:S.sc)}</small></div></div><div class="pill"><svg width="16" height="16" viewBox="0 0 16 16">${night()?'<path d="M10 1.5a6.5 6.5 0 1 0 4.5 10.5A5.5 5.5 0 0 1 10 1.5z" fill="#fdf3c8"/>':'<circle cx="8" cy="8" r="5" fill="#f2c14e"/>'}</svg>${clock()}</div><span class="gap"></span><div class="pill"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#f2c14e" stroke="#a07a1a" stroke-width="2"/><text x="9" y="13" text-anchor="middle" font-size="10" font-weight="900" fill="#7a4a00">¥</text></svg>${S.yen.toLocaleString('en-US')}<span class="st" aria-label="${R}/5">${'★'.repeat(R)}${'☆'.repeat(5-R)}</span></div>`}
+function render(){if(!S)return;hud();if(isOut(S.sc))renderWorld();else  $('scene').innerHTML=`<svg viewBox="0 0 400 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${pn(S.sc)}">${SC[S.sc]()}</svg>`;
+ SV.anim=0;SV.pour=0;fab();bubble();parts()}
+function fab(){const F=$('fab'),C=$('ctl');F.hidden=!!DLG;C.hidden=!S||!isOut(S.sc)||!!DLG;if(!S)return;const out=isOut(S.sc);F.innerHTML=mode==='serve'?fb('endshift','sign',t('closeCafe'))+fb('note','book',t('notebook')):S.sc==='map'?fb('back','back',t('back'))+fb('note','book',t('notebook'))+fb('set','gear',t('settings')):(out?'':fb('exit','door',t('a_map')))+fb('map','phone',t('phone'))+fb('note','book',t('notebook'))+fb('set','gear',t('settings'))}
+const recTxt=d=>{const x=DR[d];return[t(x.b),x.m?t('milk'):t('noMilk'),x.x!=='none'?t(x.x):''].filter(Boolean).join(' + ')};
+function bubble(){const B=$('bub'),c=SV.cur,R=SV.react;if(mode!=='serve'||!c||SV.leave||(R&&R.res!=='perfect'&&R.res!=='good'&&R.res!=='wrong')){B.hidden=true;return}
+ let h;if(R){if(R.res==='perfect'){const w=WD[R.w];h=`<div class="jp">「${w[1]}」</div><div class="h">${w[2]} · ${mean(w)}</div>`}else h=`<div class="o">${R.res==='good'?f(t('rGood'),{tp:t(c.tp+'W')}):t('rWrong')}</div>`}
+ else{const d=DR[c.d],dt=k=>`<i style="background:${CC[k]}"></i>${t(k)}`;h=`<div class="o">${f(t('order'),{d:t(c.d),tp:t(c.tp+'W')})}</div>${S.hint?`<div class="h">${t(c.tp)} ·${dt(d.b)}${d.m?dt('milk'):' · '+t('noMilk')}${d.x!=='none'?dt(d.x):''}</div>`:''}<div class="pat"><i id="pat"></i></div><button data-a="sorry">${t('a_sorry')}</button>`}
+ B.innerHTML=h;B.hidden=false;const[x,y]=vb(200,196);B.style.left=x+'px';B.style.top=Math.max(y,180)+'px';tickBar()}
+function parts(){const k=S.sc+(night()?'n':'d');if(k===lastFx)return;lastFx=k;const F=$('fx');F.querySelectorAll('.petal,.fly').forEach(e=>e.remove());
+ if(isOut(S.sc)&&S.sc!=='teramachi'&&!night())for(let i=0;i<10;i++){const p=document.createElement('span');p.className='petal';p.style.left=Math.random()*105+'%';p.style.animationDuration=7+Math.random()*7+'s';p.style.animationDelay=-Math.random()*12+'s';F.appendChild(p)}
+ if(S.sc==='kamo'&&night())for(let i=0;i<12;i++){const p=document.createElement('span');p.className='fly';p.style.left=Math.random()*100+'%';p.style.top=55+Math.random()*35+'%';p.style.animationDelay=-Math.random()*3+'s';F.appendChild(p)}}
+addEventListener('resize',()=>{if(S)bubble()});
+
+/* dialog */
+let DQ=[],DD=null,TY=null,CUR=null;
+function say(lines,done){K.l=K.r=0;TG=null;DQ=lines.slice();DD=done||null;DLG=1;fab();nextLine()}
+function nextLine(){clearInterval(TY);CUR=DQ.shift();const d=$('dlg');if(!CUR){d.hidden=true;DLG=0;const fn=DD;DD=null;fab();if(fn)fn();checkGoals();save();return}
+ const w=CUR.w,me=w==='me',lk=me?S.look:NPC[w]?NPC[w].lk:XL[w],nm=me?esc(S.name):NPC[w]?t('nm_'+w):t(w==='ob'?'obachan':'tanaka');
+ d.className=me?'me':'';d.hidden=false;d.innerHTML=`<div class="pt">${portrait(lk,'h')}</div><div class="nm">${nm}</div><div class="tx" id="dtx"></div><div class="ch" id="dch"></div><div class="nx" id="dnx" hidden>▼</div>`;
+ let i=0;const full=CUR.x,el=$('dtx');CUR.done=0;snd([me?620:520],'triangle');
+ TY=setInterval(()=>{i+=2;el.textContent=full.slice(0,i);if(i>=full.length)finishLine()},26)}
+function finishLine(){clearInterval(TY);$('dtx').textContent=CUR.x;CUR.done=1;if(CUR.ch)$('dch').innerHTML=CUR.ch.map((c,i)=>`<button data-a="ch" data-v="${i}">${c.x}</button>`).join('');else $('dnx').hidden=false}
+function advance(){if(!CUR)return;if(!CUR.done)finishLine();else if(!CUR.ch)nextLine()}
+
+/* modals */
+function modal(title,html){const m=$('mod'),keep=MOD&&MT===title&&m.firstChild?m.firstChild.scrollTop:0;MT=title;MOD=1;m.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="${title}"><div class="mh"><h2>${title}</h2><button data-a="close" aria-label="×">×</button></div>${html}</div>`;m.hidden=false;if(keep)m.firstChild.scrollTop=keep}
+function closeM(){$('mod').hidden=true;MOD=0;MT='';if(pendEnd){pendEnd=0;showEnd()}}
+const okBtn=()=>`<div class="row"><button class="pri" data-a="close">${t('a_close')}</button></div>`;
+function mShop(){modal(t('marketT'),`<p class="lab">${yen(S.yen)} · ${t('pack')}</p>`+Object.keys(ING).map(k=>`<div class="li"><span class="dot" style="background:${CC[k]}"></span><div><b>${t(k)}</b><small>${t('stock')}: ${S.inv[k]}</small></div><button data-a="buyI" data-v="${k}" ${S.yen<ING[k]?'disabled':''}>${yen(ING[k])}</button></div>`).join(''))}
+function mDecor(){modal(t('decorT'),`<p class="lab">${yen(S.yen)}</p>`+Object.keys(DEC).map(k=>`<div class="li"><div><b>${t(k)}</b><small>${t('d'+k)}</small></div>${has(k)?`<span class="lab">${t('owned')}</span>`:`<button data-a="buyD" data-v="${k}" ${S.yen<DEC[k]?'disabled':''}>${yen(DEC[k])}</button>`}</div>`).join(''))}
+function mRec(){modal(t('recShop'),`<p class="lab">${yen(S.yen)}</p>`+Object.keys(DR).filter(k=>DR[k].c).map(k=>`<div class="li"><div><b>${t(k)}</b><small>${recTxt(k)} · ${yen(DR[k].p)}</small></div>${S.rec.includes(k)?`<span class="lab">${t('learnedRec')}</span>`:`<button data-a="buyR" data-v="${k}" ${S.yen<DR[k].c?'disabled':''}>${yen(DR[k].c)}</button>`}</div>`).join(''))}
+function mMenu(){modal(t('menuT'),Object.keys(DR).map(k=>`<div class="li"><div><b>${t(k)}</b><small>${S.rec.includes(k)?recTxt(k):t('lockedRec')}</small></div><span>${yen(DR[k].p)}</span></div>`).join(''))}
+function mNote(tab){const tb=[['g','tGoals'],['q','tQuests'],['a','album'],['w','tWords'],['f','tFriends']].map(([k,l])=>`<button data-a="nb" data-v="${k}" class="${tab===k?'on':''}">${t(l)}</button>`).join('');let h='';
+ if(tab==='g')h=`<p class="lab">${S.gd.length} / ${G.length}</p>`+G.map(([k])=>`<div class="li"><span class="dot" style="background:${S.gd.includes(k)?'#e2442f':'transparent'}"></span><div>${t(k)}</div></div>`).join('');
+ if(tab==='q')h=Object.keys(NPC).map(k=>{const s=S.q[k];return`<div class="li"><span class="dot" style="width:48px;height:48px;overflow:hidden;background:#f1e7d6">${S.met.includes(k)?portrait(NPC[k].lk):''}</span><div><b>${s?t('qt_'+k):'？'}</b><small>${s===1?t('qh_'+k):s===2?t('qDone'):t('qLocked')}</small></div><span class="dot" style="background:${s===2?'#e2442f':s===1?'#f2c14e':'transparent'}"></span></div>`}).join('');
+ if(tab==='a')h=`<p class="lab">${S.photos.length} / ${PHO.length}</p><div class="alb">${PHO.map(p=>`<div>${S.photos.includes(p.v)?snap(p.a,p.x):'<span class="no">?</span>'}${t('ph_'+p.v)}</div>`).join('')}</div>`;
+ if(tab==='w')h=`<p class="lab">${S.words.length} / ${W.length}</p>`+S.words.map(id=>{const w=WD[id];return`<div class="li"><div><b style="font-size:20px">${w[1]}</b><small>${w[2]} · ${mean(w)}</small></div></div>`}).join('');
+ if(tab==='f')h=Object.keys(NPC).map(k=>{const m=S.met.includes(k);return`<div class="li"><span class="dot" style="width:48px;height:48px;overflow:hidden;background:#f1e7d6">${m?portrait(NPC[k].lk):''}</span><div><b>${m?t('nm_'+k):'？'}</b><small>${m?t('d_'+k):t('unknown')}</small></div><span style="color:#d9577a">${'♥'.repeat(S.fr[k])}${'♡'.repeat(5-S.fr[k])}</span></div>`}).join('');
+ modal(t('notebook'),`<div class="row" style="margin-top:0">${tb}</div>${h}`)}
+function mSet(){modal(t('settings'),`<div class="lab">${t('lang')}</div><div class="row">${['Türkçe','English','日本語'].map((n,i)=>`<button data-a="slang" data-v="${i}" class="${L===i?'on':''}">${n}</button>`).join('')}</div>
+ <div class="li"><div>${t('sound')}</div><button data-a="snd" class="${S.snd?'on':''}">${t(S.snd?'on':'off')}</button></div>
+ <div class="li"><div>${t('hints')}</div><button data-a="hint" class="${S.hint?'on':''}">${t(S.hint?'on':'off')}</button></div>
+ <div class="row"><button data-a="look">${t('changeLook')}</button></div>
+ <p class="lab">${t('saveNote')}</p><div class="row"><button data-a="reset">${sure?t('sure'):t('reset')}</button></div>`)}
+function showEnd(){learn('omedetou');busy=1;const F=$('fade');F.innerHTML=`<div class="conf">${[...Array(36)].map((_,i)=>`<i style="left:${(i*37)%100}%;background:${['#e2442f','#f2c14e','#f5a6bf','#8fd07a','#9cc8ea'][i%5]};animation-delay:${-(i%12)*.35}s;animation-duration:${2.6+(i%5)*.5}s"></i>`).join('')}</div><div class="sum"><p class="dc">${t('endT')}</p><div class="row" style="justify-content:center">${[S.look,...Object.values(NPC).map(n=>n.lk)].map(l=>`<span class="fp">${portrait(l)}</span>`).join('')}</div><p>${f(t('endTxt'),{n:esc(S.name),c:esc(S.cafe)})}</p><div class="row" style="justify-content:center"><button class="pri" data-a="endok">${t('a_close')}</button></div></div>`;F.classList.add('on');snd([523,659,784,1047])}
+
+/* character creator */
+function openCC(edit){CCE=edit;CCL=edit?{...S.look}:{st:2,hr:'#5a3a24',tp:'#d97a9b',sk:'#f6d2b8'};const cc=$('cc');
+ const sw=(k,arr)=>arr.map(v=>`<button class="sw" data-a="cc" data-v="${k}:${v}" style="background:${v}" aria-label="${v}"></button>`).join('');
+ cc.innerHTML=`<div class="in"><h2>${t('cc_title')}</h2><div id="pv"></div><div class="lab">${t('cc_st')}</div><div class="row">${LK.st.map(v=>`<button class="sty" data-a="cc" data-v="st:${v}" aria-label="${v+1}"></button>`).join('')}</div><div class="lab">${t('cc_hr')}</div><div class="row">${sw('hr',LK.hr)}</div><div class="lab">${t('cc_tp')}</div><div class="row">${sw('tp',LK.tp)}</div><div class="lab">${t('cc_sk')}</div><div class="row">${sw('sk',LK.sk)}</div>${edit?'':`<label>${t('yourName')}<input id="in1" maxlength="20" autocomplete="off" placeholder="Hana"></label><label>${t('cafeName')}<input id="in2" maxlength="24" autocomplete="off" placeholder="${t('cafeDef')}"></label>`}<div class="row"><button class="pri" data-a="ccgo">${edit?t('a_close'):t('cc_go')}</button></div></div>`;
+ cc.hidden=false;upCC()}
+function upCC(){$('pv').innerHTML=`<svg viewBox="-70 -66 140 150">${person(0,0,CCL,'h')}</svg>`;document.querySelectorAll('#cc [data-a=cc]').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.classList.toggle('on',String(CCL[k])===v);if(k==='st')b.innerHTML=portrait({...CCL,st:+v})})}
+
+/* ===== game logic ===== */
+function checkGoals(){if(!S)return;G.forEach(([k,fn])=>{if(!S.gd.includes(k)&&fn()){S.gd.push(k);S.yen+=500;toast(t('goalDone')+t(k))}});if(S.gd.length===G.length&&!S.f.end){S.f.end=1;if(MOD)pendEnd=1;else showEnd()}}
+function endDay(lt){const d=S.day,s=S.d.s,e=S.d.e;mode='idle';SV={};S.day++;S.time=480;S.en=100;S.d={e:0,s:0};S.luck=1;S.sc='home';S.from='home';S.area='kamo';S.ax=150;save();busy=1;
+ const F=$('fade');F.innerHTML=`<div class="sum">${lt?`<p>${t('tooLate')}</p>`:''}<p class="dc">${f(t('dayF'),{n:d})}</p><p>${f(t('sumTxt'),{d,s,e:e.toLocaleString('en-US'),n:esc(S.name)})}</p><div class="row" style="justify-content:center"><button class="pri" data-a="wake">${t('wake')}</button></div></div>`;F.classList.add('on');snd([523,392,330])}
+function wake(){const F=$('fade');F.innerHTML=`<p class="dc">${f(t('dayF'),{n:S.day})}</p>`;snd([523,659,784]);setTimeout(()=>{render();F.classList.remove('on');busy=0;learn('ohayou');think(t('morning'))},1300)}
+function go(k){if(busy)return;const ca=curA();if(k===ca){if(isOut(S.from))S.sc=S.from;else{S.sc=k;S.px=AREAS[k].sp}render();return}
+ busy=1;const tm=tt(k),tr=tm>20,F=$('fade');
+ F.innerHTML=`<div><div class="walk"><svg viewBox="0 0 800 96" preserveAspectRatio="none">${[0,400].map(o=>[...Array(8)].map((_,i)=>{const x=o+i*50,q=30+(i*13)%20;return`<path d="M${x} ${96-q}l25-14 25 14z" fill="#141933"/><rect x="${x+3}" y="${96-q}" width="44" height="${q}" fill="#1b2240"/><rect x="${x+18}" y="${100-q}" width="10" height="8" fill="#ffd27a" opacity=".7"/>`}).join('')).join('')}</svg></div><p>${t(tr?'train':'walking')}</p><p style="font-size:22px;font-weight:900">${t('ar_'+k)}</p><p id="wclk" style="font-size:28px;font-weight:900;color:#f2c14e">${clock()}</p></div>`;F.classList.add('on');
+ let st=0;const fs=setInterval(()=>snd(tr?[220,180]:[140+(st++%2)*40],'triangle'),tr?500:300);
+ setTimeout(()=>{S.time+=tm;S.en=Math.max(0,S.en-3);if(tr)learn('densha');const c=$('wclk');if(c)c.textContent=clock()},600);
+ setTimeout(()=>{clearInterval(fs);if(S.time>=23*60){busy=0;return endDay(true)}S.sc=k;S.px=AREAS[k].sp;HD=1;visit(k);render();save();F.classList.remove('on');busy=0;if(!tutW())think(t('n_'+k));checkGoals()},1600)}
+function startShift(){$('think').classList.remove('show');SV={left:Math.min(9,3+rate()+(has('noren')?1:0)),n:0,y:0,used:[],cup:newCup(),tk:0};mode='serve';render();say([{w:'me',x:t('shiftOpen')}],()=>{learn('irasshaimase');nextCust()})}
+function mkCust(){const pool=Object.keys(NPC).filter(k=>!SV.used.includes(k));
+ if(pool.length&&Math.random()<.4){const k=r(pool);SV.used.push(k);const fv=NPC[k].fav.find(([d])=>S.rec.includes(d))||['blend','hot'];if(!S.met.includes(k))S.met.push(k);return{npc:k,name:t('nm_'+k),lk:NPC[k].lk,d:fv[0],tp:fv[1],talk:t(k+[0,1,1,2,2,3][S.fr[k]])}}
+ const i=Math.floor(Math.random()*NM.length);return{name:L===2?NMJ[i]:NM[i],lk:{sk:r(SK),hr:r(HR),tp:r(TP),st:Math.floor(Math.random()*4),gl:Math.random()<.2?1:0},d:r(S.rec),tp:r(['hot','iced'])}}
+function nextCust(){if(mode!=='serve')return;if(SV.left<=0||S.time>=20*60||S.en<6)return endShift(S.time>=20*60?'lateClose':S.en<6?'tired':'');
+ SV.left--;const c=mkCust();SV.cur=c;SV.cup=newCup();SV.react=null;SV.ready=0;SV.leave=0;SV.anim=1;SV.pat=has('record')?39:30;SV.tk++;snd([1046,1318]);render();
+ const Q=[];if(!S.tut){S.tut=1;Q.push({w:'me',x:t('tut1')},{w:'me',x:t('tut2')},{w:'me',x:t('tut3')})}
+ if(c.npc)Q.push(...npcLines(c));
+ const ready=()=>{SV.ready=1;SV.t0=Date.now();render()};if(Q.length)setTimeout(()=>say(Q,ready),700);else ready()}
+function leaveThen(ms){const k=SV.tk;setTimeout(()=>{if(mode!=='serve'||SV.tk!==k)return;SV.leave=1;render();setTimeout(()=>{if(mode==='serve'&&SV.tk===k)nextCust()},550)},ms)}
+function endShift(why){mode='idle';SV.cur=null;SV.tk=(SV.tk||0)+1;render();say([{w:'me',x:f(t('shiftEnd'),{n:SV.n||0,y:(SV.y||0).toLocaleString('en-US')})+(why?' '+t(why):'')}])}
+function add(k){const u=SV.cup;if(!SV.cur||SV.react||SV.leave)return;
+ if(k==='hot'||k==='iced'){u.v=k;snd([660],'triangle');return render()}
+ if(!u.v)return think(t('needCup'));
+ if(S.inv[k]<1)return think(f(t('outOf'),{i:t(k)}));
+ if(k==='milk'){if(u.m)return;u.m=1}else if(BASES.includes(k)){if(u.bs.includes(k))return;u.bs.push(k)}else{if(u.xs.includes(k))return;u.xs.push(k)}
+ S.inv[k]--;SV.pour=1;snd([480,640],'triangle');render()}
+function serve(){const c=SV.cur,u=SV.cup;if(!c||SV.react||SV.leave)return;if(!u.v||!u.bs.length)return think(t('pickBase'));const d=DR[c.d];
+ const core=u.bs.length===1&&u.bs[0]===d.b&&!!u.m===!!d.m&&(d.x==='none'?!u.xs.length:u.xs.length===1&&u.xs[0]===d.x);let pay;
+ if(core&&u.v===c.tp){const tip=(.12+Math.random()*.12+(has('plant')?.05:0)+(has('vase')?.05:0)+(has('cat')?.1:0))*S.luck;pay=Math.round(d.p*(1+tip)/10)*10;S.rep+=3+(has('lantern')?1:0);S.st.perfect++;
+  const w=c.npc==='kenji'?'otsukare':r(['oishii','arigato','matakimasu',c.tp==='hot'?'atatakai':'tsumetai']);learn(w);SV.react={res:'perfect',pay,w};
+  if(c.npc){S.fr[c.npc]=Math.min(5,S.fr[c.npc]+1);if(S.fr[c.npc]===5&&!S.f['bf_'+c.npc]){S.f['bf_'+c.npc]=1;toast(f(t('friendUp'),{n:t('nm_'+c.npc)}));learn('tomodachi');if(c.npc==='mio')S.f.paint=1}}
+  snd([784,988,1319]);pop(226,520,'★ +'+yen(pay))}
+ else if(core){pay=d.p;S.rep+=1;SV.react={res:'good',pay};snd([660,880]);pop(226,520,'+'+yen(pay))}
+ else{pay=Math.round(d.p/20)*10;S.rep-=2;SV.react={res:'wrong',pay};learn('sumimasen');snd([330,262]);pop(226,520,'+'+yen(pay))}
+ S.yen+=pay;S.st.earned+=pay;S.d.e+=pay;SV.y+=pay;S.st.served++;S.d.s++;if(S.d.s>=7)S.f.d7=1;SV.n++;S.en=Math.max(0,S.en-6);S.time+=25;S.rep=Math.max(0,Math.min(100,S.rep));
+ SV.cup=newCup();render();checkGoals();save();leaveThen(2300)}
+function custLeft(){SV.react={res:'left'};S.rep=Math.max(0,S.rep-3);S.time+=15;snd([392,330]);think(t('rLeft'));SV.leave=1;render();save();const k=SV.tk;setTimeout(()=>{if(mode==='serve'&&SV.tk===k)nextCust()},1500)}
+function sorry(){if(SV.react)return;SV.react={res:'sorry'};S.rep=Math.max(0,S.rep-1);S.time+=10;learn('sumimasen');think(t('rSorry'));render();leaveThen(1400)}
+let last=Date.now();
+function tickBar(){const e=$('pat');if(e)e.style.width=(SV.ready?Math.max(0,100-(Date.now()-SV.t0)/(SV.pat*10)):100)+'%'}
+setInterval(()=>{const now=Date.now(),dt=now-last;last=now;if(mode!=='serve'||!SV.cur||SV.react||!SV.ready)return;if(MOD||DLG||busy||document.hidden){SV.t0+=dt;return}tickBar();if(now-SV.t0>=SV.pat*1000)custLeft()},250);
+
+function act(a,v){
+ switch(a){
+ case'tlang':L=+v;sure=0;rTitle();return;
+ case'tnew':if(load()&&!sure){sure=1;$('bst').textContent=t('sure');return}sure=0;openCC(0);return;
+ case'tcont':S=load();L=S.lang||0;$('title').hidden=true;document.documentElement.lang=['tr','en','ja'][L];mode='idle';render();think(t('n_'+S.sc));return;
+ case'cc':{const[k,x]=v.split(':');CCL[k]=k==='st'?+x:x;upCC();return}
+ case'ccgo':if(CCE){S.look=CCL;$('cc').hidden=true;break}
+  S=fresh(($('in1').value.trim()||'Hana').slice(0,20),($('in2').value.trim()||t('cafeDef')).slice(0,24),CCL);S.lang=L;$('cc').hidden=true;$('title').hidden=true;document.documentElement.lang=['tr','en','ja'][L];render();save();say([{w:'me',x:t('in1')},{w:'me',x:t('in2')},{w:'me',x:t('in3')}]);return;
+ case'look':closeM();openCC(1);return;
+ case'ch':{const c=CUR&&CUR.ch&&CUR.ch[+v];if(c){c.fn();nextLine()}return}
+ case'close':closeM();break;
+ case'exit':exitIn();return;case'poi':doPoi();return;case'endok':$('fade').classList.remove('on');busy=0;return;
+ case'map':S.from=S.sc;S.sc='map';snd([880],'triangle');break;
+ case'back':S.sc=S.from;break;
+ case'go':go(v);return;
+ case'wake':wake();return;
+ case'win':think(t('n_home'));return;
+ case'mirror':say([{w:'me',x:t('mirror'),ch:[{x:t('changeLook'),fn:()=>openCC(1)},{x:t('fine'),fn:()=>{}}]}]);return;
+ case'sleep':if(S.time<17*60)say([{w:'me',x:t('notSleepy')}]);else endDay();return;
+ case'open':if(S.time>=18*60)say([{w:'me',x:t('closedLate')}]);else if(S.en<10)say([{w:'me',x:t('tired')}]);else startShift();return;
+ case'decor':mDecor();break;case'menu':mMenu();break;
+ case'shop':say([{w:'ob',x:t('ob1')}],mShop);return;
+ case'recipes':say([{w:'ta',x:t('ta1')}],mRec);return;
+ case'rest':S.time+=60;S.en=Math.min(100,S.en+40);S.f.rest=1;learn('kawa');say([{w:'me',x:t('rv'+Math.floor(Math.random()*3))}]);break;
+ case'hop':S.time+=10;learn('kame');snd([700,900,1100],'triangle');say([{w:'me',x:t('hopMsg')}]);break;
+ case'walk':S.time+=30;S.en=Math.max(0,S.en-5);learn('kitsune');say([{w:'me',x:t('walkMsg')}]);break;
+ case'omikuji':if(S.omiDay===S.day)say([{w:'me',x:t('omiDone')}]);else if(S.yen<100)say([{w:'me',x:t('noMoney')}]);else{S.yen-=100;const x=Math.random(),i=x<.2?0:x<.55?1:x<.9?2:3;S.luck=[1.6,1.3,1.1,1][i];S.omiDay=S.day;S.f.omi=1;S.time+=10;learn('jinja');modal(t('omiT'),`<div class="big">${['大吉','中吉','吉','凶'][i]}</div><p>${t('o'+i)}</p>`+okBtn());snd(i<3?[659,784,988]:[392,330])}break;
+ case'read':if(S.readDay===S.day)say([{w:'me',x:t('readDone')}]);else{const id=READ.find(k=>!S.words.includes(k));S.readDay=S.day;S.time+=30;if(id){learn(id);say([{w:'me',x:f(t('readMsg'),{w:WD[id][1]+' ('+WD[id][2]+')'})}])}else say([{w:'me',x:t('readAll')}])}break;
+ case'add':add(v);return;
+ case'trash':if(SV.cup&&SV.cup.v){SV.cup=newCup();snd([300,200],'triangle');render()}return;
+ case'bell':serve();return;
+ case'sorry':sorry();return;
+ case'endshift':endShift('');return;
+ case'note':mNote('g');return;case'nb':mNote(v);return;case'set':sure=0;mSet();return;
+ case'slang':L=+v;S.lang=L;document.documentElement.lang=['tr','en','ja'][L];mSet();break;
+ case'snd':S.snd=+!S.snd;mSet();break;case'hint':S.hint=+!S.hint;mSet();break;
+ case'reset':if(!sure){sure=1;mSet();return}sure=0;try{localStorage.removeItem(KEY)}catch(e){}S=null;mode='idle';SV={};closeM();$('title').hidden=false;rTitle();return;
+ case'buyI':if(S.yen>=ING[v]){S.yen-=ING[v];S.inv[v]+=5;snd([1319,1568])}mShop();break;
+ case'buyD':if(S.yen>=DEC[v]&&!has(v)){S.yen-=DEC[v];S.dec.push(v);if(v==='cat')learn('neko');snd([1319,1568])}mDecor();break;
+ case'buyR':if(S.yen>=DR[v].c&&!S.rec.includes(v)){S.yen-=DR[v].c;S.rec.push(v);toast(t('newRec')+t(v));snd([1319,1568])}mRec();break;
+ default:return}
+ if(S.time>=23*60&&mode!=='serve'&&!busy){endDay(true);return}
+ checkGoals();save();render()}
+document.addEventListener('click',e=>{if(DLG&&!e.target.closest('#mod,#cc')){const b=e.target.closest('#dlg [data-a=ch]');if(b)act('ch',b.dataset.v);else advance();return}
+ const el=e.target.closest('[data-a]');if(el){if(!(busy&&!el.closest('#fade')))act(el.dataset.a,el.dataset.v);return}
+ if(S&&isOut(S.sc)&&!busy&&!MOD&&e.target.closest('#scene')){const r=$('scene').getBoundingClientRect(),s=Math.min(r.width/280,r.height/500);TG=(e.clientX-r.left-(r.width-280*s)/2)/s+60+S.px-200}});
+const KM={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r'};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MOD){act('close');return}if(DLG&&(e.key===' '||e.key==='Enter')){e.preventDefault();advance();return}if(!S||MOD||DLG||!isOut(S.sc)||e.target.tagName==='INPUT')return;if(KM[e.key]){K[KM[e.key]]=1;e.preventDefault()}else if(['ArrowUp','e','E','Enter',' '].includes(e.key)){e.preventDefault();doPoi()}});
+document.addEventListener('keyup',e=>{if(KM[e.key])K[KM[e.key]]=0});
+[['bl','l'],['br','r']].forEach(([id,k])=>{const b=$(id),on=e=>{e.preventDefault();K[k]=1;TG=null;try{b.setPointerCapture(e.pointerId)}catch(_){}},off=()=>{K[k]=0};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(v=>b.addEventListener(v,off))});
+requestAnimationFrame(loop);
+addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);setInterval(()=>{if(S&&isOut(S.sc))save()},15000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+function rTitle(){const s0=load();document.documentElement.lang=['tr','en','ja'][L];$('tt').textContent=t('title');$('tg').textContent=t('tag');
+ $('tl').innerHTML=['Türkçe','English','日本語'].map((n,i)=>`<button data-a="tlang" data-v="${i}" class="${L===i?'on':''}">${n}</button>`).join('');
+ $('tf').innerHTML=`${s0?`<button class="pri" data-a="tcont">${t('cont')} · ${esc(s0.name)} · ${f(t('dayF'),{n:s0.day})}</button>`:''}<button id="bst" class="${s0?'':'pri'}" data-a="tnew">${t('start')}</button>`}
+{const s0=load();if(s0&&s0.lang!=null)L=s0.lang;
+ $('tsvg').innerHTML=`<circle cx="300" cy="62" r="30" fill="#fdf3c8"/><path d="M0 172Q80 112 170 142T400 122V210H0Z" fill="#232a4f"/>${pagoda(260,196,1.25,'#141933')}<g fill="#e2442f"><rect x="66" y="118" width="10" height="92"/><rect x="134" y="118" width="10" height="92"/><rect x="58" y="128" width="94" height="7"/></g><rect x="50" y="108" width="110" height="11" rx="3" fill="#2a2220"/><rect x="0" y="196" width="400" height="14" fill="#141933"/>`;
+ for(let i=0;i<14;i++){const p=document.createElement('span');p.className='petal';p.style.left=Math.random()*105+'%';p.style.animationDuration=7+Math.random()*7+'s';p.style.animationDelay=-Math.random()*12+'s';$('title').appendChild(p)}
+ rTitle()}
+}
+</script>
+</body>
+</html>
